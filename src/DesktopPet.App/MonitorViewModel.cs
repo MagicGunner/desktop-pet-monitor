@@ -9,8 +9,11 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     public SettingsStore Store {get;}
     public PetLibrary Library {get;}
     public AppSettings Settings {get;}
+    public PetEditorViewModel PetEditor {get;}
     public Dictionary<string,MetricValue> Metrics {get;}=[];
     public Dictionary<string,Queue<double>> History {get;}=[];
+    public Dictionary<string,AiUsageSnapshot> AiSnapshots {get;}=[];
+    public HashSet<string> AiRefreshing {get;}=[];
     readonly ISystemMetrics sampler;
     readonly IReadOnlyList<IAiUsageProvider> providers;
     readonly CancellationTokenSource stop=new();
@@ -22,7 +25,7 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     public string AntigravityStatus {get;private set;}="未配置 / Not configured";
     public string[] MetricIds=>new[]{"cpu","memory","memory.used","memory.total","network.up","network.down","clock","gpu","cpu.temp","gpu.temp","codex.primary","codex.secondary","antigravity.status","antigravity.gemini-weekly","antigravity.gemini-5h","antigravity.3p-weekly","antigravity.3p-5h"}.Concat(Metrics.Keys).Distinct().ToArray();
     public MonitorViewModel(SettingsStore store,PetLibrary library,ISystemMetrics sampler,AppSettings settings,IEnumerable<IAiUsageProvider> providers)
-    {Store=store;Library=library;this.sampler=sampler;Settings=settings;this.providers=providers.ToArray();}
+    {Store=store;Library=library;this.sampler=sampler;Settings=settings;this.providers=providers.ToArray();PetEditor=new(this);}
     public void Start(){ _=Task.Run(SampleLoop);_=Task.Run(AiLoop); }
     async Task SampleLoop()
     {
@@ -54,10 +57,12 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
         {
             foreach(var provider in providers)
             {
+            await Dispatcher.UIThread.InvokeAsync(()=>{AiRefreshing.Add(provider.ProviderId);Updated?.Invoke();});
             AiUsageSnapshot snapshot;
             try { var disabled=provider.ProviderId=="codex"&&!Settings.CodexEnabled||provider.ProviderId=="antigravity"&&!Settings.AntigravityEnabled;snapshot=disabled?new(provider.ProviderId,DateTimeOffset.Now,"未配置 / Not configured",new Dictionary<string,MetricValue>()):await provider.GetUsageAsync(stop.Token); }
             catch(Exception e) when(e is not OperationCanceledException){snapshot=new(provider.ProviderId,DateTimeOffset.Now,"Unavailable",new Dictionary<string,MetricValue>());Store.Log(provider.ProviderId+": "+e.GetType().Name);}
             await Dispatcher.UIThread.InvokeAsync(()=>{
+                AiRefreshing.Remove(provider.ProviderId);AiSnapshots[provider.ProviderId]=snapshot;
                 foreach(var key in Metrics.Keys.Where(k=>k.StartsWith(provider.ProviderId+".")).ToArray())Metrics.Remove(key);
                 foreach(var pair in snapshot.Metrics)Metrics[pair.Key]=pair.Value;
                 Metrics[provider.ProviderId+".status"]=new(null,"",snapshot.Status);

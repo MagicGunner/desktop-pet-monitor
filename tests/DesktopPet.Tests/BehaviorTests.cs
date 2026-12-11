@@ -16,8 +16,9 @@ public sealed class BehaviorTests : IDisposable
     public void PetRejectsPathEscape(string path){Assert.Throws<InvalidDataException>(()=>PetLibrary.SafePath(root,path));}
     [Fact] public void ImportCopiesResourcesWithoutDependingOnOriginal()
     {
-        var store=new SettingsStore(root);var source=Path.Combine(root,"source");Directory.CreateDirectory(source);File.WriteAllBytes(Path.Combine(source,"a.png"),[1,2,3]);
-        var dest=new PetLibrary(store).Import(source);File.Delete(Path.Combine(source,"a.png"));Assert.True(File.Exists(Path.Combine(dest,"a.png")));Assert.Contains("Idle",PetLibrary.Read(dest).Actions.Keys);
+        var store=new SettingsStore(root);var source=Path.Combine(root,"source");Directory.CreateDirectory(source);
+        using(var bitmap=new SkiaSharp.SKBitmap(2,2)){bitmap.Erase(SkiaSharp.SKColors.Transparent);using var image=SkiaSharp.SKImage.FromBitmap(bitmap);using var bytes=image.Encode(SkiaSharp.SKEncodedImageFormat.Png,100);File.WriteAllBytes(Path.Combine(source,"a.png"),bytes.ToArray());}
+        var dest=new PetLibrary(store).Import(source);File.Delete(Path.Combine(source,"a.png"));var imported=PetLibrary.Read(dest);Assert.Contains("Idle",imported.Actions.Keys);Assert.True(File.Exists(Path.Combine(dest,imported.Actions["Idle"].Frames[0])));
     }
     [Fact] public void RuleRequiresDurationDeduplicatesAndResetsOnMissingData()
     {

@@ -3,13 +3,26 @@ namespace DesktopPet.Core;
 public enum PetState { Idle, Walk, Sleep, Thinking, Working, Happy, Warning, Interaction }
 public sealed class AnimationSpec
 {
+    public string FrameDirectory { get; set; } = "";
     public double Fps { get; set; } = 8;
     public bool Loop { get; set; } = true;
+    public double Speed { get; set; } = 1;
+    public double Scale { get; set; } = 1;
+    public double OffsetX { get; set; }
+    public double OffsetY { get; set; }
+    public int Priority { get; set; } = 10;
     public List<string> Frames { get; set; } = [];
 }
 public sealed class PetManifest
 {
+    public int SchemaVersion { get; set; } = 2;
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string ResourceVersion { get; set; } = "1.0";
     public string Name { get; set; } = "Pet";
+    public string DefaultState { get; set; } = "Idle";
+    public string FallbackState { get; set; } = "Idle";
+    public double DefaultFps { get; set; } = 8;
+    public double DefaultScale { get; set; } = 1;
     public double Width { get; set; } = 180;
     public double Height { get; set; } = 180;
     public double OffsetX { get; set; }
@@ -26,6 +39,7 @@ public sealed class WidgetConfig
     public bool Enabled { get; set; } = true;
     public double FontSize { get; set; } = 14;
     public double Width { get; set; } = 220;
+    public double Height { get; set; } = 72;
     public string Color { get; set; } = "#7BD3CF";
     public string Format { get; set; } = "0.0";
     public int RefreshSeconds { get; set; } = 1;
@@ -49,6 +63,7 @@ public sealed class AppSettings
     public double Opacity { get; set; } = 1;
     public double Speed { get; set; } = 1;
     public int Fps { get; set; } = 30;
+    public int SleepAfterSeconds { get; set; } = 300;
     public int X { get; set; } = 120;
     public int Y { get; set; } = 120;
     public bool Topmost { get; set; } = true;
@@ -56,6 +71,7 @@ public sealed class AppSettings
     public bool ClickThrough { get; set; }
     public bool PanelVisible { get; set; } = true;
     public bool PanelLeft { get; set; }
+    public bool CompactMode { get; set; }
     public bool LightTheme { get; set; }
     public string Language { get; set; } = "zh";
     public int SampleSeconds { get; set; } = 1;

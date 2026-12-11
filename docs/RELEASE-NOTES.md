@@ -1,17 +1,16 @@
-# DesktopPet Monitor v0.1.0
+# DesktopPet Monitor v0.2.0
 
-First Windows-priority release with macOS ARM64 automated builds.
+Import transparent PNG sequences from Gemini directly, preview immediately, and use them as a desktop character without rebuilding the application.
 
-- Transparent draggable pet, PNG sequences, static image import and multiple characters.
-- Real CPU, memory and network monitoring; unavailable GPU/temperature metrics are explicit.
-- Configurable widgets, visualizations, sorting, appearance and saved layout presets.
-- Official read-only Codex and Antigravity quota providers, reset countdowns and offline states.
-- Local threshold rules, priorities, quiet hours and reminders; tray access and persistent settings.
-- Self-contained Windows x64 ZIP and macOS ARM64 `.app` ZIP, built on native GitHub runners.
+- Character folders, action folders, multiple PNG files and ZIP packs; independent user-library copies and multiple characters.
+- Add, replace, delete and reorder actions/frames; versioned compatible pet.json with per-action FPS, loop, speed, scale, offsets and priority.
+- Shared nonblocking animation player, pause/resume/restart/single-frame inspection, fallback actions and persistent character selection.
+- Natural frame sorting, alpha preservation, mixed-size fitting and damaged-frame isolation; bounded decoding including narrow/tall images.
+- Refreshed dark/light settings, English or bilingual Chinese/English, responsive cards, character studio, live widget editor and clear AI connection states.
+- Real CPU/memory/network data and official Codex/Antigravity quota windows; missing data is never invented as zero.
 
-Windows UI and automated tests were exercised. macOS-specific desktop behavior remains
-**pending verification**, as agreed for this release. No Apple signing or notarization.
-GIF/WebP animation and external AI task lifecycle subscriptions are not implemented;
-use PNG frames and the supported quota metrics. No quota data or user assets are bundled.
+Validated on Windows with 33 automated tests, native import/hot-replacement/restart checks and actual UI screenshots. Windows x64 and macOS ARM64 self-contained packages are built and tested on native GitHub runners. macOS-specific manual desktop behavior remains pending verification under the agreed Windows-priority acceptance policy.
 
-See README and docs/ACCEPTANCE.md for configuration, evidence and limits.
+Unsigned Windows/macOS packages; no Apple notarization. GPU/temperature remain explicitly unavailable where unsupported. External AI task lifecycle subscriptions and GIF/WebP animation are not implemented. User images, credentials, quota snapshots and local settings are not bundled.
+
+See docs/PNG-CHARACTERS.md and docs/ACCEPTANCE.md for instructions, evidence and limits.
