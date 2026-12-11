@@ -62,6 +62,8 @@ public sealed class AppSettings
     public int AiSeconds { get; set; } = 60;
     public string CodexPath { get; set; } = "codex";
     public bool CodexEnabled { get; set; }
+    public bool AntigravityEnabled { get; set; }
+    public string AntigravityPath { get; set; } = "agy";
     public bool RulesEnabled { get; set; } = true;
     public bool Sound { get; set; }
     public bool Notifications { get; set; } = true;
@@ -84,6 +86,7 @@ public sealed class RuleEngine
 {
     private readonly Dictionary<RuleConfig,DateTimeOffset> since = [];
     private readonly HashSet<RuleConfig> notified = [];
+    public void Reset(){since.Clear();notified.Clear();}
     public (PetState State, bool Notify) Evaluate(IEnumerable<RuleConfig> rules, IReadOnlyDictionary<string,MetricValue> metrics, DateTimeOffset now)
     {
         RuleConfig? winner=null;

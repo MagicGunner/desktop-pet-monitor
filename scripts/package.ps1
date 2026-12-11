@@ -5,6 +5,19 @@ $out=Join-Path $root "artifacts/$Rid"
 dotnet publish "$root/src/DesktopPet.App" -c Release -r $Rid --self-contained true -o $out
 if($LASTEXITCODE -ne 0){throw 'Publish failed'}
 Copy-Item "$root/LICENSE","$root/docs/DISTRIBUTION.md" $out
+$assets=Get-Content "$root/src/DesktopPet.App/obj/project.assets.json" -Raw | ConvertFrom-Json
+$packages=$assets.packageFolders.PSObject.Properties.Name | Select-Object -First 1
+foreach($library in $assets.libraries.PSObject.Properties){
+    if($library.Value.type -ne 'package'){continue}
+    $destination=Join-Path $out ('ThirdParty/'+$library.Name.Replace('/','_'))
+    New-Item -ItemType Directory -Force $destination | Out-Null
+    foreach($file in $library.Value.files){
+        if($file -match '(?i)(license|notice|copying|\.nuspec$)'){
+            $source=Join-Path $packages ($library.Value.path+'/'+$file)
+            if(Test-Path -LiteralPath $source -PathType Leaf){Copy-Item -LiteralPath $source -Destination (Join-Path $destination ($file.Replace('/','_')))}
+        }
+    }
+}
 if($Rid.StartsWith('osx')){
     $bundle=Join-Path $root 'artifacts/DesktopPetMonitor.app/Contents'
     New-Item -ItemType Directory -Force "$bundle/MacOS","$bundle/Resources" | Out-Null
@@ -17,9 +30,13 @@ if($Rid.StartsWith('osx')){
     chmod +x "$bundle/MacOS/DesktopPet.App"
     & "$bundle/MacOS/DesktopPet.App" --self-test
     if($LASTEXITCODE -ne 0){throw 'macOS executable smoke test failed'}
+    & "$bundle/MacOS/DesktopPet.App" --smoke-ui
+    if($LASTEXITCODE -ne 0){throw 'macOS GUI startup smoke test failed'}
     ditto -c -k --sequesterRsrc --keepParent "$root/artifacts/DesktopPetMonitor.app" "$root/artifacts/DesktopPetMonitor-$Version-macos-arm64.zip"
 }else{
     & "$out/DesktopPet.App.exe" --self-test
     if($LASTEXITCODE -ne 0){throw 'Windows executable smoke test failed'}
+    & "$out/DesktopPet.App.exe" --smoke-ui
+    if($LASTEXITCODE -ne 0){throw 'Windows GUI startup smoke test failed'}
     Compress-Archive "$out/*" "$root/artifacts/DesktopPetMonitor-$Version-win-x64.zip" -Force
 }

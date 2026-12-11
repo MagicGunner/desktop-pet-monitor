@@ -19,7 +19,8 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     public event Action? Updated;
     public event Action<PetState,bool>? StateChanged;
     public string AiStatus {get;private set;}="未配置 / Not configured";
-    public string[] MetricIds=>new[]{"cpu","memory","memory.used","memory.total","network.up","network.down","clock","gpu","cpu.temp","gpu.temp","codex.primary","codex.secondary","antigravity.status"}.Concat(Metrics.Keys).Distinct().ToArray();
+    public string AntigravityStatus {get;private set;}="未配置 / Not configured";
+    public string[] MetricIds=>new[]{"cpu","memory","memory.used","memory.total","network.up","network.down","clock","gpu","cpu.temp","gpu.temp","codex.primary","codex.secondary","antigravity.status","antigravity.gemini-weekly","antigravity.gemini-5h","antigravity.3p-weekly","antigravity.3p-5h"}.Concat(Metrics.Keys).Distinct().ToArray();
     public MonitorViewModel(SettingsStore store,PetLibrary library,ISystemMetrics sampler,AppSettings settings,IEnumerable<IAiUsageProvider> providers)
     {Store=store;Library=library;this.sampler=sampler;Settings=settings;this.providers=providers.ToArray();}
     public void Start(){ _=Task.Run(SampleLoop);_=Task.Run(AiLoop); }
@@ -29,10 +30,12 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
         {
             while(!stop.IsCancellationRequested)
             {
-                var values=await sampler.SampleAsync(stop.Token);
+                IReadOnlyDictionary<string,MetricValue> values;
+                try{values=await sampler.SampleAsync(stop.Token);}catch(Exception e) when(e is not OperationCanceledException){Store.Log("Sampler retry: "+e.GetType().Name);await Task.Delay(TimeSpan.FromSeconds(Settings.SampleSeconds),stop.Token);continue;}
                 await Dispatcher.UIThread.InvokeAsync(()=>{
                     foreach(var (key,value) in values) {Metrics[key]=value;if(value.Value is double n){if(!History.TryGetValue(key,out var q))History[key]=q=new();q.Enqueue(n);while(q.Count>60)q.Dequeue();}}
                     if(Settings.RulesEnabled){var r=rules.Evaluate(Settings.Rules,Metrics,DateTimeOffset.Now);StateChanged?.Invoke(r.State,r.Notify);}
+                    else{rules.Reset();StateChanged?.Invoke(PetState.Idle,false);}
                     Updated?.Invoke();
                 });
                 await Task.Delay(TimeSpan.FromSeconds(Settings.SampleSeconds),stop.Token);
@@ -52,13 +55,14 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
             foreach(var provider in providers)
             {
             AiUsageSnapshot snapshot;
-            try { snapshot=provider.ProviderId=="codex"&&!Settings.CodexEnabled?new("codex",DateTimeOffset.Now,"未配置 / Not configured",new Dictionary<string,MetricValue>()):await provider.GetUsageAsync(stop.Token); }
+            try { var disabled=provider.ProviderId=="codex"&&!Settings.CodexEnabled||provider.ProviderId=="antigravity"&&!Settings.AntigravityEnabled;snapshot=disabled?new(provider.ProviderId,DateTimeOffset.Now,"未配置 / Not configured",new Dictionary<string,MetricValue>()):await provider.GetUsageAsync(stop.Token); }
             catch(Exception e) when(e is not OperationCanceledException){snapshot=new(provider.ProviderId,DateTimeOffset.Now,"Unavailable",new Dictionary<string,MetricValue>());Store.Log(provider.ProviderId+": "+e.GetType().Name);}
             await Dispatcher.UIThread.InvokeAsync(()=>{
                 foreach(var key in Metrics.Keys.Where(k=>k.StartsWith(provider.ProviderId+".")).ToArray())Metrics.Remove(key);
                 foreach(var pair in snapshot.Metrics)Metrics[pair.Key]=pair.Value;
                 Metrics[provider.ProviderId+".status"]=new(null,"",snapshot.Status);
-                if(provider.ProviderId=="codex")AiStatus=$"{snapshot.Status} · {snapshot.UpdatedAt:HH:mm:ss}";Updated?.Invoke();
+                if(provider.ProviderId=="codex")AiStatus=$"{snapshot.Status} · {snapshot.UpdatedAt:HH:mm:ss}";
+                if(provider.ProviderId=="antigravity")AntigravityStatus=$"{snapshot.Status} · {snapshot.UpdatedAt:HH:mm:ss}";Updated?.Invoke();
             });
             }
         }finally{aiGate.Release();}

@@ -58,8 +58,29 @@ public sealed class CodexUsageProvider(Func<string> executable) : IAiUsageProvid
         }
     }
 }
-public sealed class AntigravityUsageProvider : IAiUsageProvider
+public sealed class AntigravityUsageProvider(Func<string> executable) : IAiUsageProvider
 {
     public string ProviderId=>"antigravity";
-    public Task<AiUsageSnapshot> GetUsageAsync(CancellationToken cancellationToken)=>Task.FromResult(new AiUsageSnapshot(ProviderId,DateTimeOffset.Now,"不支持：尚无已验证的官方额度接口 / Unsupported",new Dictionary<string,MetricValue>()));
+    public async Task<AiUsageSnapshot> GetUsageAsync(CancellationToken cancellationToken)
+    {
+        try {var output=await ProcessRunner.ReadAsync(executable(),["usage","--json"],cancellationToken);using var json=JsonDocument.Parse(output);return Parse(json.RootElement);}
+        catch(Exception e) when(e is not OperationCanceledException||!cancellationToken.IsCancellationRequested){return new(ProviderId,DateTimeOffset.Now,"暂无数据 / Unavailable ("+e.GetType().Name+")",new Dictionary<string,MetricValue>());}
+    }
+    public static AiUsageSnapshot Parse(JsonElement root)
+    {
+        var metrics=new Dictionary<string,MetricValue>();
+        if(!root.TryGetProperty("status",out var status)||status.GetString()!="SUCCESS"||!root.TryGetProperty("command",out var command)||!command.TryGetProperty("data",out var data)||!data.TryGetProperty("groups",out var groups)||groups.ValueKind!=JsonValueKind.Array)
+            return new("antigravity",DateTimeOffset.Now,"不支持此响应 / Unsupported response",metrics);
+        foreach(var group in groups.EnumerateArray())
+        {
+            if(!group.TryGetProperty("buckets",out var buckets)||buckets.ValueKind!=JsonValueKind.Array)continue;
+            foreach(var bucket in buckets.EnumerateArray())
+            {
+                if(!bucket.TryGetProperty("id",out var id)||id.ValueKind!=JsonValueKind.String||!bucket.TryGetProperty("remaining_fraction",out var f)||!f.TryGetDouble(out var fraction)||!double.IsFinite(fraction)||fraction<0||fraction>1)continue;
+                DateTimeOffset? reset=null;if(bucket.TryGetProperty("reset_time",out var time)&&time.ValueKind==JsonValueKind.String&&DateTimeOffset.TryParse(time.GetString(),System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.AssumeUniversal,out var parsed))reset=parsed;
+                metrics["antigravity."+id.GetString()]=new(fraction*100,"% remaining",null,reset);
+            }
+        }
+        return new("antigravity",DateTimeOffset.Now,metrics.Count>0?"已连接 / Connected":"暂无额度数据 / No quota data",metrics);
+    }
 }

@@ -18,6 +18,12 @@ internal static class EntryPoint
             var result=new DesktopPet.Infrastructure.CodexUsageProvider(()=>path).GetUsageAsync(CancellationToken.None).GetAwaiter().GetResult();
             Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(result));return;
         }
+        if(args.Contains("--probe-antigravity"))
+        {
+            var path=args.SkipWhile(x=>x!="--probe-antigravity").Skip(1).FirstOrDefault()??"agy";
+            var result=new DesktopPet.Infrastructure.AntigravityUsageProvider(()=>path).GetUsageAsync(CancellationToken.None).GetAwaiter().GetResult();
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(result));return;
+        }
         AppBuilder.Configure<PetApplication>().UsePlatformDetect().LogToTrace().StartWithClassicDesktopLifetime(args);
     }
 }

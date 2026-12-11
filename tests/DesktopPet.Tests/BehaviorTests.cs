@@ -32,6 +32,13 @@ public sealed class BehaviorTests : IDisposable
         using var json=JsonDocument.Parse("{\"rateLimits\":{\"primary\":{\"usedPercent\":27,\"resetsAt\":1800000000},\"secondary\":null}}");var result=CodexUsageProvider.Parse(json.RootElement);Assert.Equal(73,result.Metrics["codex.primary"].Value);Assert.NotNull(result.Metrics["codex.primary"].ResetAt);Assert.DoesNotContain("codex.secondary",result.Metrics.Keys);
     }
     [Fact] public async Task MissingCliReturnsUnavailableRatherThanInventedQuota(){var result=await new CodexUsageProvider(()=>"nonexistent-desktop-pet-cli").GetUsageAsync(CancellationToken.None);Assert.Empty(result.Metrics);Assert.Contains("Unavailable",result.Status);}
+    [Fact] public void AntigravityParsesModelGroupsAndPreservesActualZero()
+    {
+        using var json=JsonDocument.Parse("""{"status":"SUCCESS","usage":{"total_tokens":999},"command":{"data":{"groups":[{"name":"Gemini Models","buckets":[{"id":"gemini-weekly","remaining_fraction":0,"reset_time":"2030-01-01T00:00:00Z"},{"id":"gemini-5h","remaining_fraction":0.6}]},{"name":"Other","buckets":[{"id":"3p-5h","remaining_fraction":0.4}]}]}}}""");
+        var result=AntigravityUsageProvider.Parse(json.RootElement);Assert.Equal(3,result.Metrics.Count);Assert.Equal(0,result.Metrics["antigravity.gemini-weekly"].Value);Assert.Equal(60,result.Metrics["antigravity.gemini-5h"].Value);Assert.NotNull(result.Metrics["antigravity.gemini-weekly"].ResetAt);
+    }
+    [Fact] public void AntigravityRejectsUnknownSchema(){using var json=JsonDocument.Parse("{\"remaining\":99}");Assert.Empty(AntigravityUsageProvider.Parse(json.RootElement).Metrics);}
+    [Fact] public void DuplicateWidgetIdsAreRepaired(){var s=new AppSettings();s.Widgets[1].Id=s.Widgets[0].Id;SettingsStore.Normalize(s);Assert.Equal(s.Widgets.Count,s.Widgets.Select(w=>w.Id).Distinct().Count());}
     [Fact] public async Task RealSystemSamplingHasSensibleMemoryAndCpu()
     {
         if(!OperatingSystem.IsWindows()&&!OperatingSystem.IsMacOS())return;

@@ -23,7 +23,9 @@ public sealed class PetWindow : Window
     PetManifest manifest=new(); PetState state; int frame; double elapsed;
     DateTimeOffset interactionUntil;
     SettingsWindow? settings;
+    int loadVersion;bool closed;
     Border panel;
+    public bool HasLoadedPet=>frames.Values.Any(f=>f.Count>0);
     public PetWindow(MonitorViewModel vm)
     {
         this.vm=vm;DataContext=vm;vm.Store.Log("Window constructor begin");
@@ -40,7 +42,7 @@ public sealed class PetWindow : Window
         timer.Tick+=(_,_)=>Animate();timer.Interval=TimeSpan.FromSeconds(1d/vm.Settings.Fps);
         vm.Updated+=RenderWidgets;vm.StateChanged+=(s,notify)=>{if(DateTimeOffset.Now>interactionUntil)SetState(s);if(notify)Notify(s);};
         vm.Store.Log("Building tray");BuildTray();vm.Store.Log("Tray ready");Opened+=(_,_)=>{vm.Store.Log("Window opened");Apply();Position=new(vm.Settings.X,vm.Settings.Y);ClampPosition();timer.Start();vm.Start();};
-        Closed+=(_,_)=>{timer.Stop();savePosition.Stop();vm.Dispose();foreach(var b in frames.Values.SelectMany(x=>x).Distinct())b.Dispose();};
+        Closed+=(_,_)=>{closed=true;timer.Stop();savePosition.Stop();vm.Dispose();foreach(var b in frames.Values.SelectMany(x=>x).Distinct())b.Dispose();};
         Opened+=(_,_)=>ReloadPet();vm.Store.Log("Window constructor end");
     }
     public static Button Button(string text,Action action){var b=new Button{Content=text};b.Click+=(_,_)=>action();return b;}
@@ -66,30 +68,21 @@ public sealed class PetWindow : Window
         panel.IsVisible=vm.Settings.PanelVisible;body.Children.Clear();if(vm.Settings.PanelLeft){body.Children.Add(panel);body.Children.Add(pet);}else{body.Children.Add(pet);body.Children.Add(panel);}
         timer.Interval=TimeSpan.FromSeconds(1d/vm.Settings.Fps);PlatformWindow.SetClickThrough(this,vm.Settings.ClickThrough);RenderWidgets();ClampPosition();
     }
-    public void ReloadPet()
+    public async void ReloadPet()
     {
-        pet.Source=null;foreach(var b in frames.Values.SelectMany(x=>x).Distinct())b.Dispose();frames.Clear();
+        var version=++loadVersion;
         var path=string.IsNullOrWhiteSpace(vm.Settings.PetDirectory)?Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit"):vm.Settings.PetDirectory;
-        try{Load(path);}catch(Exception e){vm.Store.Log("Pet fallback: "+e.GetType().Name);foreach(var b in frames.Values.SelectMany(x=>x).Distinct())b.Dispose();frames.Clear();Load(Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit"));}
-        vm.Store.Log("Pet decoded");SetState(PetState.Idle,true);Apply();vm.Store.Log("Pet applied");
-        void Load(string dir)
+        PetAssets next;
+        try
         {
-            manifest=PetLibrary.Read(dir);
-            var decoded=new Dictionary<string,Bitmap>();
-            foreach(var (key,spec) in manifest.Actions)
-            {
-                var list=new List<Bitmap>();frames[key]=list;
-                foreach(var f in spec.Frames)
-                {
-                    var file=PetLibrary.SafePath(dir,f);if(!File.Exists(file))continue;
-                    if(decoded.TryGetValue(file,out var existing)){list.Add(existing);continue;}
-                    using var stream=File.OpenRead(file);
-                    using(var codec=SkiaSharp.SKCodec.Create(stream)){if(codec is null||codec.Info.Width>4096||codec.Info.Height>4096||codec.Info.Width<=0||codec.Info.Height<=0)throw new InvalidDataException("Image dimensions exceed 4096 pixels");}
-                    using var decode=File.OpenRead(file);var b=Bitmap.DecodeToWidth(decode,256);list.Add(b);decoded[file]=b;
-                }
-            }
-            if(!frames.Values.Any(x=>x.Count>0))throw new InvalidDataException("No decodable frame");
+            try{next=await Task.Run(()=>PetAssets.Load(path));}
+            catch(Exception e){vm.Store.Log("Pet fallback: "+e.GetType().Name);next=await Task.Run(()=>PetAssets.Load(Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit")));}
         }
+        catch(Exception e){vm.Store.Log("Pet load failed: "+e.GetType().Name);status.Text="角色加载失败 / Pet load failed";return;}
+        if(closed||version!=loadVersion){next.Dispose();return;}
+        pet.Source=null;foreach(var b in frames.Values.SelectMany(x=>x).Distinct())b.Dispose();frames.Clear();
+        manifest=next.Manifest;foreach(var pair in next.Frames)frames[pair.Key]=pair.Value;
+        SetState(PetState.Idle,true);Apply();
     }
     public void SetState(PetState next,bool force=false){if(state==next&&!force)return;state=next;frame=0;elapsed=0;Animate();}
     void Animate()
@@ -98,7 +91,7 @@ public sealed class PetWindow : Window
         var key=frames.TryGetValue(state.ToString(),out var found)&&found.Count>0?state.ToString():frames.TryGetValue("Idle",out var idle)&&idle.Count>0?"Idle":frames.FirstOrDefault(x=>x.Value.Count>0).Key;
         if(key is null)return;
         var list=frames[key];var spec=manifest.Actions[key];elapsed+=timer.Interval.TotalSeconds*vm.Settings.Speed;
-        if(elapsed>=1/spec.Fps){elapsed=0;frame++;if(frame>=list.Count){if(spec.Loop)frame=0;else{SetState(PetState.Idle,true);return;}}}
+        while(elapsed>=1/spec.Fps){elapsed-=1/spec.Fps;frame++;if(frame>=list.Count){if(spec.Loop)frame=0;else if(state!=PetState.Idle){state=PetState.Idle;frame=0;elapsed=0;return;}else{frame=list.Count-1;elapsed=0;break;}}}
         pet.Source=list[Math.Min(frame,list.Count-1)];
     }
     void ClampPosition()

@@ -91,9 +91,10 @@ public sealed class SettingsWindow : Window
     {
         var p=Column();Check(p,"启用 Codex 额度查询 / Enable Codex",vm.Settings.CodexEnabled,v=>vm.Settings.CodexEnabled=v);Input(p,"Codex 可执行文件路径 / Executable",vm.Settings.CodexPath,v=>vm.Settings.CodexPath=v);
         Number(p,"查询间隔（秒）/ Poll seconds",vm.Settings.AiSeconds,30,3600,v=>vm.Settings.AiSeconds=(int)v);
+        Check(p,"启用 Antigravity / Enable Antigravity",vm.Settings.AntigravityEnabled,v=>vm.Settings.AntigravityEnabled=v);Input(p,"Antigravity agy 可执行文件路径 / Executable",vm.Settings.AntigravityPath,v=>vm.Settings.AntigravityPath=v);
         var info=Text(vm.AiStatus);p.Children.Add(info);
-        var refresh=PetWindow.Button("立即刷新 / Refresh now",()=>{});refresh.Click+=async(_,_)=>{refresh.IsEnabled=false;try{await vm.RefreshAi();info.Text=vm.AiStatus;}catch(Exception e){info.Text=e.Message;}finally{refresh.IsEnabled=true;}};p.Children.Add(refresh);
-        p.Children.Add(Text("使用已登录的官方 Codex CLI，通过 account/rateLimits/read 只读查询；不读取网页 Cookie，不发起模型任务。Token 消耗不等于套餐剩余额度。\nAntigravity：尚无已验证的官方额度接口，显示不支持。外部 AI 任务生命周期未接入，绝不模拟任务完成。"));return p;
+        var refresh=PetWindow.Button("立即刷新 / Refresh now",()=>{});refresh.Click+=async(_,_)=>{refresh.IsEnabled=false;try{await vm.RefreshAi();info.Text="Codex: "+vm.AiStatus+"\nAntigravity: "+vm.AntigravityStatus;}catch(Exception e){info.Text=e.Message;}finally{refresh.IsEnabled=true;}};p.Children.Add(refresh);
+        p.Children.Add(Text("Codex: account/rateLimits/read。Antigravity: agy usage --json（1.5.22+）。使用官方 CLI 现有登录，不读取网页 Cookie、不发起模型任务。Token 消耗不等于套餐剩余额度。\nOfficial read-only quota commands; no model turns. 外部 AI 任务生命周期未接入，不模拟任务完成。刷新后重新打开面板编辑页可选择返回的全部模型组。"));return p;
     }
     Control Rules()
     {
