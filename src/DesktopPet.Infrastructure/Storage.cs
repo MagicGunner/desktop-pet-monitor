@@ -33,6 +33,8 @@ public sealed class SettingsStore
         s.Speed=double.IsFinite(s.Speed)?Math.Clamp(s.Speed,.1,4):1;
         s.Fps=Math.Clamp(s.Fps,1,60); s.SampleSeconds=Math.Clamp(s.SampleSeconds,1,60); s.AiSeconds=Math.Clamp(s.AiSeconds,30,3600);
         s.SleepAfterSeconds=Math.Clamp(s.SleepAfterSeconds,10,86400);
+        s.PanelHideMilliseconds=Math.Clamp(s.PanelHideMilliseconds,100,5000);
+        s.PanelWidth=Math.Clamp(s.PanelWidth,240,380);
         s.Widgets??=[]; s.Presets??=[]; s.Rules??=[];
         s.Widgets.RemoveAll(w=>w is null);s.Rules.RemoveAll(r=>r is null);
         var ids=new HashSet<string>();foreach(var w in s.Widgets){if(string.IsNullOrWhiteSpace(w.Id)||!ids.Add(w.Id)){w.Id=Guid.NewGuid().ToString("N");ids.Add(w.Id);}w.Metric??="cpu";w.Name??="Metric";w.Color??="#7BD3CF";w.Format??="0.0";}

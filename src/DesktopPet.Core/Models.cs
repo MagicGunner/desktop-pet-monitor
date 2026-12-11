@@ -71,6 +71,10 @@ public sealed class AppSettings
     public bool ClickThrough { get; set; }
     public bool PanelVisible { get; set; } = true;
     public bool PanelLeft { get; set; }
+    public bool PanelOnHover { get; set; } = true;
+    public bool PanelPinned { get; set; }
+    public int PanelHideMilliseconds { get; set; } = 500;
+    public int PanelWidth { get; set; } = 320;
     public bool CompactMode { get; set; }
     public bool LightTheme { get; set; }
     public string Language { get; set; } = "zh";
