@@ -1,0 +1,41 @@
+name: Verify published downloads
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag
+        required: true
+        default: v0.1.0
+permissions:
+  contents: read
+jobs:
+  downloads:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download public release assets and verify checksums
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          gh release download $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --dir verified
+          if($LASTEXITCODE -ne 0){throw 'Release download failed'}
+          $checks=Get-ChildItem verified/*.sha256
+          if($checks.Count -ne 2){throw 'Expected two platform checksums'}
+          foreach($check in $checks){
+            $parts=(Get-Content $check -Raw).Trim() -split '\s+',2
+            $file=Join-Path verified $parts[1]
+            if((Get-FileHash $file -Algorithm SHA256).Hash.ToLowerInvariant() -ne $parts[0]){throw "Checksum mismatch: $file"}
+            Write-Host "Verified $($parts[1])"
+          }
+      - name: Execute downloaded Windows package
+        shell: pwsh
+        run: |
+          $zip=Get-ChildItem verified/*-win-x64.zip | Select-Object -First 1
+          Expand-Archive $zip.FullName verified/windows
+          & ./verified/windows/DesktopPet.App.exe --self-test
+          if($LASTEXITCODE -ne 0){throw 'Downloaded executable self-test failed'}
+          $env:DESKTOPPET_DATA_DIR=Join-Path $env:RUNNER_TEMP 'desktop-pet-release-verification'
+          & ./verified/windows/DesktopPet.App.exe --smoke-ui
+          if($LASTEXITCODE -ne 0){throw 'Downloaded GUI startup failed'}
