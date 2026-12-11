@@ -1,5 +1,9 @@
 param([ValidateSet('win-x64','osx-arm64')][string]$Rid='win-x64',[ValidatePattern('^(dev|v?\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?)$')][string]$Version='dev')
 $ErrorActionPreference='Stop'
+function Show-SmokeLog {
+    $log=Join-Path $env:DESKTOPPET_DATA_DIR 'diagnostic.log'
+    if(Test-Path -LiteralPath $log){Get-Content -LiteralPath $log -Tail 25 | Write-Host}
+}
 $root=Split-Path $PSScriptRoot -Parent
 $out=Join-Path $root "artifacts/staging/$Version/$Rid"
 dotnet publish "$root/src/DesktopPet.App" -c Release -r $Rid --self-contained true -o $out
@@ -31,13 +35,13 @@ if($Rid.StartsWith('osx')){
     & "$bundle/MacOS/DesktopPet.App" --self-test
     if($LASTEXITCODE -ne 0){throw 'macOS executable smoke test failed'}
     $oldDataDirectory=$env:DESKTOPPET_DATA_DIR
-    try{$env:DESKTOPPET_DATA_DIR=Join-Path $root "artifacts/smoke/$Rid"; & "$bundle/MacOS/DesktopPet.App" --smoke-ui; if($LASTEXITCODE -ne 0){throw 'macOS GUI startup smoke test failed'}}finally{$env:DESKTOPPET_DATA_DIR=$oldDataDirectory}
+    try{$env:DESKTOPPET_DATA_DIR=Join-Path $root "artifacts/smoke/$Rid"; & "$bundle/MacOS/DesktopPet.App" --smoke-ui; if($LASTEXITCODE -ne 0){Show-SmokeLog; throw 'macOS GUI startup smoke test failed'}}finally{$env:DESKTOPPET_DATA_DIR=$oldDataDirectory}
     ditto -c -k --sequesterRsrc --keepParent "$root/artifacts/DesktopPetMonitor.app" "$root/artifacts/DesktopPetMonitor-$Version-macos-arm64.zip"
 }else{
     $probe=Start-Process -FilePath "$out/DesktopPet.App.exe" -ArgumentList '--self-test' -WindowStyle Hidden -Wait -PassThru
     if($probe.ExitCode -ne 0){throw 'Windows executable smoke test failed'}
     $oldDataDirectory=$env:DESKTOPPET_DATA_DIR
-    try{$env:DESKTOPPET_DATA_DIR=Join-Path $root "artifacts/smoke/$Rid"; $probe=Start-Process -FilePath "$out/DesktopPet.App.exe" -ArgumentList '--smoke-ui' -WindowStyle Hidden -Wait -PassThru; if($probe.ExitCode -ne 0){throw 'Windows GUI startup smoke test failed'}}finally{$env:DESKTOPPET_DATA_DIR=$oldDataDirectory}
+    try{$env:DESKTOPPET_DATA_DIR=Join-Path $root "artifacts/smoke/$Rid"; $probe=Start-Process -FilePath "$out/DesktopPet.App.exe" -ArgumentList '--smoke-ui' -WindowStyle Hidden -Wait -PassThru; if($probe.ExitCode -ne 0){Show-SmokeLog; throw ('Windows GUI startup smoke test failed (exit '+$probe.ExitCode+')')}}finally{$env:DESKTOPPET_DATA_DIR=$oldDataDirectory}
     Compress-Archive "$out/*" "$root/artifacts/DesktopPetMonitor-$Version-win-x64.zip" -Force
 }
 $suffix=if($Rid -eq 'osx-arm64'){'macos-arm64'}else{$Rid}

@@ -218,10 +218,13 @@ public sealed class PetWindow : Window
             var screen=Screens.ScreenFromPoint(petPosition);
             if(screen is not null)
             {
-                var signedStep=petPosition.Y+36+Bounds.Height*screen.Scaling<screen.WorkingArea.Bottom?36:-36;
-                Position=new PixelPoint(petPosition.X,petPosition.Y+signedStep);
+                var area=screen.WorkingArea;
+                var right=area.Right-PixelSize.FromSize(ClientSize,RenderScaling).Width;
+                var x=petPosition.X+36<=right ? petPosition.X+36 : Math.Max(area.X,petPosition.X-36);
+                Position=new PixelPoint(x,petPosition.Y);
                 await Task.Delay(120);
-                Check(dashboard.Position!=panelPosition,"Dashboard must follow pet position");
+                Check(dashboard.Position!=panelPosition,
+                    $"Dashboard must follow pet position ({petPosition} → {Position}, panel {panelPosition} → {dashboard.Position})");
                 Position=petPosition;
             }
             s.PanelPinned=true;
