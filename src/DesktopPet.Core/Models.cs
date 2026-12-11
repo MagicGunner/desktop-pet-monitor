@@ -44,6 +44,7 @@ public sealed class WidgetConfig
     public string Format { get; set; } = "0.0";
     public int RefreshSeconds { get; set; } = 1;
     public QuotaRingMode RingMode { get; set; }
+    public string? QuotaGroupId { get; set; }
     public bool ShowRemainingPercent { get; set; } = true;
     public bool ShowResetCountdown { get; set; } = true;
     public bool ShowProviderName { get; set; } = true;
@@ -101,7 +102,13 @@ public sealed class AppSettings
     public List<WidgetConfig> Widgets { get; set; } = Defaults();
     public Dictionary<string,List<WidgetConfig>> Presets { get; set; } = [];
     public List<RuleConfig> Rules { get; set; } = [new(), new() { Metric="codex.primary", Threshold=10, Below=true, DurationSeconds=0, Priority=20, State=PetState.Warning }];
-    public static List<WidgetConfig> Defaults() => [new(), new() {Metric="memory",Name="Memory",Kind=WidgetKind.Progress},new(){Metric="clock",Name="Time",Kind=WidgetKind.Status}];
+    public static List<WidgetConfig> Defaults() =>
+    [
+        new(), new() { Metric="memory", Name="Memory", Kind=WidgetKind.Progress },
+        new() { Metric="codex.quota", Name="Codex", Kind=WidgetKind.QuotaRing, Width=380 },
+        new() { Metric="antigravity.quota", Name="Antigravity", Kind=WidgetKind.QuotaRing, Width=380 },
+        new() { Metric="clock", Name="Time", Kind=WidgetKind.Status },
+    ];
 }
 public sealed record MetricValue(double? Value, string Unit = "", string? Status = null, DateTimeOffset? ResetAt = null);
 public sealed record AiUsageSnapshot(string ProviderId, DateTimeOffset UpdatedAt, string Status, IReadOnlyDictionary<string,MetricValue> Metrics)

@@ -23,7 +23,7 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     public event Action<PetState,bool>? StateChanged;
     public string AiStatus {get;private set;}="未配置 / Not configured";
     public string AntigravityStatus {get;private set;}="未配置 / Not configured";
-    public string[] MetricIds=>new[]{"cpu","memory","memory.used","memory.total","network.up","network.down","clock","gpu","cpu.temp","gpu.temp","codex.primary","codex.secondary","antigravity.status","antigravity.gemini-weekly","antigravity.gemini-5h","antigravity.3p-weekly","antigravity.3p-5h"}.Concat(Metrics.Keys).Distinct().ToArray();
+    public string[] MetricIds=>new[]{"cpu","memory","memory.used","memory.total","network.up","network.down","clock","gpu","cpu.temp","gpu.temp","codex.quota","antigravity.quota","codex.primary","codex.secondary","antigravity.status","antigravity.gemini-weekly","antigravity.gemini-5h","antigravity.3p-weekly","antigravity.3p-5h"}.Concat(Metrics.Keys).Distinct().ToArray();
     public MonitorViewModel(SettingsStore store,PetLibrary library,ISystemMetrics sampler,AppSettings settings,IEnumerable<IAiUsageProvider> providers)
     {Store=store;Library=library;this.sampler=sampler;Settings=settings;this.providers=providers.ToArray();PetEditor=new(this);}
     public void Start(){ _=Task.Run(SampleLoop);_=AiLoop(); }
@@ -148,12 +148,23 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
         return snapshot.Windows.Select(window=>window.At(now,maxAge)).ToArray();
     }
 
+    public IReadOnlyList<QuotaWindow> QuotaWindows(WidgetConfig widget, DateTimeOffset now)
+    {
+        var id=widget.Metric.Split('.')[0];
+        var windows=QuotaWindows(id,now);
+        var group=widget.QuotaGroupId;
+        if(group is null&&!widget.Metric.EndsWith(".quota",StringComparison.Ordinal))
+            group=windows.FirstOrDefault(window=>
+                widget.Metric==$"{id}.{window.WindowId}"||
+                widget.Metric==$"{id}.{window.GroupId}.{window.WindowId}")?.GroupId;
+        return group is null?windows:windows.Where(w=>w.GroupId==group).ToArray();
+    }
+
     bool HasLowQuota(DateTimeOffset now)
     {
         foreach(var widget in Settings.Widgets.Where(w=>w.Enabled&&w.Kind==WidgetKind.QuotaRing))
         {
-            var id=widget.Metric.Split('.')[0];
-            if(QuotaWindows(id,now).Any(window=>window.Status==QuotaStatus.Available&&
+            if(QuotaWindows(widget,now).Any(window=>window.Status==QuotaStatus.Available&&
                window.RemainingPercent is double percent&&percent<widget.WarningThreshold))return true;
         }
         return false;

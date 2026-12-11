@@ -8,8 +8,17 @@ public sealed class BehaviorTests : IDisposable
     readonly string root=Path.Combine(Path.GetTempPath(),"DesktopPetTests-"+Guid.NewGuid());
     [Fact] public void SettingsRoundTripPreservesWidgetsAndPresets()
     {
-        var store=new SettingsStore(root);var s=new AppSettings{Scale=1.7,X=-800,PanelVisible=false};s.Widgets.Reverse();s.Widgets[0].Name="Custom";s.Presets["A"]=s.Widgets;store.Save(s);
-        var restored=store.Load();Assert.Equal(-800,restored.X);Assert.Equal("Custom",restored.Widgets[0].Name);Assert.False(restored.PanelVisible);Assert.Equal(3,restored.Presets["A"].Count);
+        var store=new SettingsStore(root);var s=new AppSettings{Scale=1.7,X=-800,PanelVisible=false,PanelPinned=true,PanelHideMilliseconds=720};
+        s.Widgets.Reverse();s.Widgets[0].Name="Custom";
+        var ring=s.Widgets.First(w=>w.Kind==WidgetKind.QuotaRing);
+        ring.RingMode=QuotaRingMode.FullRing;ring.GaugeSize=144;ring.WarningThreshold=17;ring.ShowModelGroup=false;
+        s.Presets["A"]=s.Widgets;store.Save(s);
+        var restored=store.Load();Assert.Equal(-800,restored.X);Assert.Equal("Custom",restored.Widgets[0].Name);Assert.False(restored.PanelVisible);
+        Assert.True(restored.PanelPinned);Assert.Equal(720,restored.PanelHideMilliseconds);
+        Assert.Equal(s.Widgets.Select(w=>w.Id),restored.Presets["A"].Select(w=>w.Id));
+        var saved=restored.Presets["A"].First(w=>w.Id==ring.Id);
+        Assert.Equal(QuotaRingMode.FullRing,saved.RingMode);Assert.Equal(144,saved.GaugeSize);
+        Assert.Equal(17,saved.WarningThreshold);Assert.False(saved.ShowModelGroup);
     }
     [Fact] public void CorruptSettingsPreservedAndDefaultsLoaded(){var s=new SettingsStore(root);File.WriteAllText(Path.Combine(root,"settings.json"),"{bad");Assert.NotEmpty(s.Load().Widgets);Assert.True(File.Exists(Path.Combine(root,"settings.json.invalid")));}
     [Theory][InlineData("../secret.png")][InlineData("/outside.png")]

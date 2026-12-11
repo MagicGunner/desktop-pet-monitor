@@ -128,9 +128,15 @@ public sealed class AntigravityUsageProvider(Func<string> executable) : IAiUsage
             {
                 if(QuotaJson.String(bucket,"id") is not {} id||!seen.Add(id))continue;
                 var remaining=QuotaJson.Percent(bucket,"remaining_fraction",1)*100;
-                var duration=id.EndsWith("-5h",StringComparison.OrdinalIgnoreCase)?300:
-                    id.EndsWith("-weekly",StringComparison.OrdinalIgnoreCase)?10080:(int?)null;
-                var label=duration switch {300=>"5h",10080=>"Weekly",_=>QuotaJson.String(bucket,"name")??id};
+                var window=QuotaJson.String(bucket,"window");
+                var duration=window?.ToLowerInvariant() switch
+                {
+                    "5h"=>300, "weekly"=>10080, "monthly"=>43200,
+                    null when id.EndsWith("-5h",StringComparison.OrdinalIgnoreCase)=>300,
+                    null when id.EndsWith("-weekly",StringComparison.OrdinalIgnoreCase)=>10080,
+                    _=>(int?)null,
+                };
+                var label=duration switch {300=>"5h",10080=>"Weekly",43200=>"Monthly",_=>window??QuotaJson.String(bucket,"name")??id};
                 DateTimeOffset? reset=null;
                 if(DateTimeOffset.TryParse(QuotaJson.String(bucket,"reset_time"),System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.AssumeUniversal,out var parsed))
                     reset=parsed;

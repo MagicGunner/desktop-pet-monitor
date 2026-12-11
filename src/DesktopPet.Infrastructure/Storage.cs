@@ -44,7 +44,18 @@ public sealed class SettingsStore
             var installed=OperatingSystem.IsWindows()?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"agy","bin","agy.exe"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".local","bin","agy");
             if(File.Exists(installed))s.AntigravityPath=installed;
         }
-        foreach(var w in s.Widgets) { w.FontSize=Math.Clamp(w.FontSize,10,48); w.Width=Math.Clamp(w.Width,120,600);w.Height=double.IsFinite(w.Height)?Math.Clamp(w.Height,48,300):72; w.RefreshSeconds=Math.Clamp(w.RefreshSeconds,1,3600); }
+        foreach(var w in s.Widgets)
+        {
+            w.FontSize=double.IsFinite(w.FontSize)?Math.Clamp(w.FontSize,10,48):14;
+            w.Width=double.IsFinite(w.Width)?Math.Clamp(w.Width,120,600):220;
+            w.Height=double.IsFinite(w.Height)?Math.Clamp(w.Height,48,300):72;
+            w.RefreshSeconds=Math.Clamp(w.RefreshSeconds,1,3600);
+            w.GaugeSize=double.IsFinite(w.GaugeSize)?Math.Clamp(w.GaugeSize,64,220):132;
+            w.GaugeThickness=double.IsFinite(w.GaugeThickness)?Math.Clamp(w.GaugeThickness,3,24):9;
+            w.WarningThreshold=double.IsFinite(w.WarningThreshold)?Math.Clamp(w.WarningThreshold,0,100):10;
+            if(w.Kind==WidgetKind.Progress&&(w.Metric.StartsWith("codex.",StringComparison.Ordinal)||w.Metric.StartsWith("antigravity.",StringComparison.Ordinal)))
+                w.Kind=WidgetKind.QuotaRing;
+        }
     }
     public void Log(string message)
     {

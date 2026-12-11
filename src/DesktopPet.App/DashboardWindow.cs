@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
+using Avalonia.Threading;
 using DesktopPet.Core;
 
 namespace DesktopPet.App;
@@ -16,6 +17,8 @@ public sealed class DashboardWindow : Window, IDisposable
     readonly Border surface;
     readonly Button pin;
     readonly List<WidgetCard> widgets = [];
+    readonly DispatcherTimer countdown = new() { Interval = TimeSpan.FromSeconds(1) };
+    Window? anchor;
     DateTimeOffset lastUpdate;
 
     public DashboardWindow(MonitorViewModel vm, Action openSettings, Action togglePin)
@@ -52,6 +55,14 @@ public sealed class DashboardWindow : Window, IDisposable
         surface = new Border { Padding = new(12), CornerRadius = new(14), Child = layout };
         Content = surface;
         vm.Updated += OnUpdated;
+        countdown.Tick += (_,_) => Paint();
+        PropertyChanged += (_,e) =>
+        {
+            if (e.Property != IsVisibleProperty) return;
+            if (IsVisible) countdown.Start();
+            else countdown.Stop();
+        };
+        SizeChanged += (_,_) => { if (anchor is not null) Reposition(anchor); };
     }
 
     public void Configure()
@@ -82,6 +93,7 @@ public sealed class DashboardWindow : Window, IDisposable
 
     public void Reveal(Window pet)
     {
+        anchor = pet;
         // Cached metrics are available before the window is shown or a query starts.
         Paint(force: true);
         Reposition(pet, opening: true);
@@ -129,6 +141,8 @@ public sealed class DashboardWindow : Window, IDisposable
 
     public void Dispose()
     {
+        countdown.Stop();
+        anchor = null;
         vm.Updated -= OnUpdated;
         Close();
     }
@@ -140,6 +154,7 @@ public sealed class DashboardWindow : Window, IDisposable
         readonly TextBlock value;
         readonly ProgressBar? bar;
         readonly Avalonia.Controls.Shapes.Polyline? sparkline;
+        readonly QuotaGaugeView? gauge;
         DateTimeOffset due;
 
         public WidgetCard(MonitorViewModel vm, WidgetConfig config)
@@ -155,7 +170,13 @@ public sealed class DashboardWindow : Window, IDisposable
                 TextWrapping = TextWrapping.Wrap,
             };
             var title = new TextBlock { Text = config.Name, FontSize = 11, TextWrapping = TextWrapping.Wrap };
-            var column = new StackPanel { Spacing = 4, Children = { title, value } };
+            var column = new StackPanel { Spacing = 4, Children = { title } };
+            if (config.Kind == WidgetKind.QuotaRing)
+            {
+                gauge = new QuotaGaugeView();
+                column.Children.Add(gauge);
+            }
+            else column.Children.Add(value);
             if (config.Kind == WidgetKind.Progress)
             {
                 bar = new ProgressBar { Minimum = 0, Maximum = 100, Height = 5, Foreground = color };
@@ -178,7 +199,12 @@ public sealed class DashboardWindow : Window, IDisposable
         public void Update(DateTimeOffset now, bool force)
         {
             if (!force && now < due) return;
-            due = now.AddSeconds(config.Kind == WidgetKind.Countdown ? 1 : config.RefreshSeconds);
+            due = now.AddSeconds(config.Kind is WidgetKind.Countdown or WidgetKind.QuotaRing ? 1 : config.RefreshSeconds);
+            if (gauge is not null)
+            {
+                gauge.Update(vm, config, now);
+                return;
+            }
             vm.Metrics.TryGetValue(config.Metric, out var metric);
             var text = metric?.Status ?? "暂无数据 / Unavailable";
             if (config.Kind == WidgetKind.Countdown)
