@@ -303,17 +303,19 @@ public sealed partial class SettingsWindow
                 Grid.SetColumn(info, 1);
                 cardGrid.Children.Add(info);
 
-                var petCard = new Border
+                var petCard = new Button
                 {
                     Background = isSelected ? palette.AccentSoftBg : palette.ElevatedBg,
                     BorderBrush = isSelected ? palette.AccentBright : palette.ElevatedBorder,
                     BorderThickness = new Thickness(isSelected ? 1.5 : 1),
                     CornerRadius = new CornerRadius(10),
                     Padding = new Thickness(9),
-                    Cursor = new Cursor(StandardCursorType.Hand),
-                    Child = cardGrid,
+                    HorizontalAlignment = HorizontalAlignment.Stretch,
+                    HorizontalContentAlignment = HorizontalAlignment.Stretch,
+                    Content = cardGrid,
                 };
-                petCard.PointerPressed += async (_, _) =>
+                Avalonia.Automation.AutomationProperties.SetName(petCard,item.Name);
+                petCard.Click += async (_, _) =>
                 {
                     if (!e.IsBusy && e.Resource?.Directory != dir)
                         await e.SelectPetAsync(dir);
