@@ -74,7 +74,8 @@ public sealed class PetWindow : Window
         Height=Math.Max(pet.Height,vm.Settings.PanelVisible?vm.Settings.Widgets.Where(w=>w.Enabled).Sum(w=>vm.Settings.CompactMode?60:Math.Max(w.Height,w.FontSize+45+(w.Kind==WidgetKind.Sparkline?36:0))+24)+110:0);
         pet.RenderTransform=new TranslateTransform(manifest.OffsetX,manifest.OffsetY);
         panel.IsVisible=vm.Settings.PanelVisible;body.Children.Clear();if(vm.Settings.PanelLeft){body.Children.Add(panel);body.Children.Add(pet);}else{body.Children.Add(pet);body.Children.Add(panel);}
-        timer.Interval=TimeSpan.FromSeconds(1d/vm.Settings.Fps);PlatformWindow.SetClickThrough(this,vm.Settings.ClickThrough);RenderWidgets();ClampPosition();
+        timer.Interval=TimeSpan.FromSeconds(1d/vm.Settings.Fps);PlatformWindow.SetClickThrough(this,vm.Settings.ClickThrough);RenderWidgets();
+        if(panel.IsVisible){panel.Measure(new Size(double.PositiveInfinity,double.PositiveInfinity));Width=pet.Width+panel.DesiredSize.Width+body.Spacing;Height=Math.Max(pet.Height,panel.DesiredSize.Height);}ClampPosition();
     }
     public async void ReloadPet()
     {
@@ -123,6 +124,7 @@ public sealed class PetWindow : Window
         if(vm.Settings.Sound)PlatformWindow.Beep();
     }
     readonly Dictionary<string,(DateTimeOffset Time,string Config,Control View)> cache=[];
+    public static IBrush MetricBrush(string color,bool light){try{return Brush.Parse(light&&color.Equals("#7BD3CF",StringComparison.OrdinalIgnoreCase)?"#147A78":color);}catch{return light?Brushes.DarkSlateGray:Brushes.White;}}
     void RenderWidgets()
     {
         widgets.Children.Clear();
@@ -130,8 +132,8 @@ public sealed class PetWindow : Window
         {
             var fingerprint=System.Text.Json.JsonSerializer.Serialize(w);
             if(cache.TryGetValue(w.Id,out var cached)&&cached.Config==fingerprint&&(DateTimeOffset.Now-cached.Time).TotalSeconds<w.RefreshSeconds){widgets.Children.Add(cached.View);continue;}
-            var block=new StackPanel{Width=w.Width,MinHeight=vm.Settings.CompactMode?40:w.Height,Spacing=4};IBrush color;try{color=Brush.Parse(w.Color);}catch{color=Brushes.White;}
-            block.Children.Add(new TextBlock{Text=w.Name,FontSize=11,Foreground=Brush.Parse(vm.Settings.LightTheme?"#526479":"#A6B2C8")});
+            var block=new StackPanel{Width=w.Width,MinHeight=vm.Settings.CompactMode?40:w.Height,Spacing=4};var color=MetricBrush(w.Color,vm.Settings.LightTheme);
+            block.Children.Add(new TextBlock{Text=w.Name,FontSize=11,TextWrapping=TextWrapping.Wrap,Foreground=Brush.Parse(vm.Settings.LightTheme?"#526479":"#A6B2C8")});
             vm.Metrics.TryGetValue(w.Metric,out var value);value??=new(null,"","暂无数据 / Unavailable");
             string text;
             if(w.Kind==WidgetKind.Countdown)text=value.ResetAt is {} reset?(reset>DateTimeOffset.Now?(reset-DateTimeOffset.Now).ToString(@"d\.hh\:mm\:ss"):"等待刷新 / Refresh pending"):"暂无重置时间 / No reset time";

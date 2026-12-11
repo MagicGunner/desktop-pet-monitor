@@ -33,3 +33,11 @@ The user's original Antigravity assignment was explicitly reassigned to Codex af
 - Save all on Pets awaits the resource save and respects LastOperationSucceeded before reporting success.
 
 This follow-up depends on the integrating core's PetAssets.LoadThumbnail and PetEditorViewModel.LastOperationSucceeded APIs. GUI verification remains with the integrating agent.
+
+## Integrating Codex acceptance
+
+All UI commits were independently inspected before integration: 5fbba690, f4e3f758 and b74a5b4e. The integration adds bounded shared thumbnails, active-card refresh, Save-all result handling, long-label wrapping, light-theme value contrast and window stacking fixes.
+
+Final Windows integration: 33 automated tests pass; build has zero warnings/errors. Real GUI checks cover ZIP import with a damaged frame, immediate animation preview, action-folder replacement without recompilation, FPS persistence, single-frame inspection, frame reordering, restart restoration, live Widgets, official quota display and explicit CLI failure. Dark/light and language switching, 640×500, standard window and maximize/restore were exercised. Screenshots are in docs/screenshots/v0.2. macOS manual validation remains pending; native automated builds remain configured and passing.
+
+Additional DPI settings, multi-monitor long-running behavior and OS startup reboot validation were not run. See ACCEPTANCE.md for precise scope.

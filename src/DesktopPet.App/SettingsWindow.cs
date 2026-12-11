@@ -8,7 +8,7 @@ public sealed partial class SettingsWindow : Window
 {
  readonly MonitorViewModel vm;readonly PetWindow pet;
  readonly TextBlock message=new(){TextWrapping=TextWrapping.Wrap,Foreground=Brush.Parse("#48A99D")};
- public SettingsWindow(MonitorViewModel vm,PetWindow pet){this.vm=vm;this.pet=pet;Title="DesktopPet Monitor · Settings";Width=1120;Height=820;MinWidth=640;MinHeight=500;BuildShell();Closed+=(_,_)=>{foreach(var close in cleanup)close();cleanup.Clear();};}
+ public SettingsWindow(MonitorViewModel vm,PetWindow pet){this.vm=vm;this.pet=pet;Title="DesktopPet Monitor · Settings";Width=1120;Height=820;MinWidth=640;MinHeight=500;var size=Environment.GetCommandLineArgs().FirstOrDefault(a=>a.StartsWith("--settings-size=",StringComparison.Ordinal))?[16..].Split('x');if(size is {Length:2}&&int.TryParse(size[0],out var width)&&int.TryParse(size[1],out var height)&&width is >=640 and <=3840&&height is >=500 and <=2160){Width=width;Height=height;}BuildShell();Closed+=(_,_)=>{foreach(var close in cleanup)close();cleanup.Clear();};}
  static StackPanel Column()=>new(){Spacing=9};
  static TextBlock Text(string value)=>new(){Text=value,TextWrapping=TextWrapping.Wrap};
  static Button Button(string label,Action action){var b=new Button{Content=Text(label),MinHeight=36,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Center,Padding=new(12,8)};b.Click+=(_,_)=>action();return b;}

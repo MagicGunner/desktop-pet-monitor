@@ -6,8 +6,10 @@ A configurable .NET 10 / Avalonia desktop companion for Windows and macOS.
 **v0.2.0 — PNG animation studio, Windows priority.** macOS-specific desktop behavior remains pending verification.
 See [acceptance](docs/ACCEPTANCE.md).
 
-![Settings](docs/screenshots/settings.png)
-![Widget editor](docs/screenshots/widgets.png)
+![Desktop companion](docs/screenshots/v0.2/main-pet.png)
+![Settings](docs/screenshots/v0.2/settings-dark.png)
+![Animation studio](docs/screenshots/v0.2/animation-studio.png)
+![Widget editor](docs/screenshots/v0.2/widgets.png)
 
 ## Downloads / 下载
 
@@ -79,6 +81,9 @@ dotnet test -c Release
 dotnet run --project src/DesktopPet.App
 ```
 
+For repeatable visual checks, start with `--settings --settings-size=640x500` or
+`--settings --settings-size=1120x820`. Use `DESKTOPPET_DATA_DIR` for an isolated test library.
+
 On the target OS, run `pwsh scripts/package.ps1 -Rid win-x64` or `-Rid osx-arm64`.
 The packages are self-contained and do not require users to install .NET.
 
@@ -100,7 +105,7 @@ Settings are written using temporary-file replacement. Corrupt JSON is retained 
 - External AI task lifecycle is not observed; no fabricated task-completed events.
 - macOS GUI-specific Spaces, fullscreen, menu-bar and click-through remain pending
   verification and do not block this Windows-priority release.
-- UI currently uses bilingual labels, not a complete switchable localization catalog.
+- Settings support English or bilingual Chinese/English. Provider/system diagnostics may remain bilingual.
 - Reminder delivery is currently in-app; native OS notification integration is pending.
 
 Protocol references: [Codex App Server](https://developers.openai.com/codex/app-server),
