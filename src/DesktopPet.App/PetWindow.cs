@@ -65,7 +65,7 @@ public sealed class PetWindow : Window
     public void OpenSettings(){if(settings is null){settings=new(vm,this);settings.Closed+=(_,_)=>{settings=null;Topmost=vm.Settings.Topmost;};}Topmost=false;settings.Show();settings.Activate();}
     public void Apply()
     {
-        SettingsStore.Normalize(vm.Settings);Topmost=vm.Settings.Topmost;Opacity=vm.Settings.Opacity;
+        SettingsStore.Normalize(vm.Settings);Topmost=vm.Settings.Topmost&&settings?.IsVisible!=true;Opacity=vm.Settings.Opacity;
         panel.Background=Brush.Parse(vm.Settings.LightTheme?"#F5FFFFFF":"#F21C2534");status.Foreground=Brush.Parse(vm.Settings.LightTheme?"#28374A":"#C7D5EA");widgets.Spacing=vm.Settings.CompactMode?4:8;cache.Clear();
         Application.Current!.RequestedThemeVariant=vm.Settings.LightTheme?Avalonia.Styling.ThemeVariant.Light:Avalonia.Styling.ThemeVariant.Dark;
         var canvasScale=Math.Min(1,300/Math.Max(manifest.Width,manifest.Height));

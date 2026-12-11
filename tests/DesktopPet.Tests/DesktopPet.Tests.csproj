@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\DesktopPet.Core\DesktopPet.Core.csproj" />
     <ProjectReference Include="..\..\src\DesktopPet.Infrastructure\DesktopPet.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\DesktopPet.App\DesktopPet.App.csproj" />
   </ItemGroup>
 
 </Project>
