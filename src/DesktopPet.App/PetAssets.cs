@@ -22,13 +22,7 @@ public sealed class PetAssets : IDisposable
                 foreach(var file in spec.Frames.Select(f=>PetLibrary.SafePath(directory,f)).Where(File.Exists))
                 {
                     if(decoded.TryGetValue(file,out var existing)){list.Add(existing);continue;}
-                    using var pixels=PngPreviewDecoder.Decode(file);
-                    var bitmap=new WriteableBitmap(new Avalonia.PixelSize(pixels.Width,pixels.Height),new Avalonia.Vector(96,96),Avalonia.Platform.PixelFormat.Rgba8888,Avalonia.Platform.AlphaFormat.Premul);
-                    using(var buffer=bitmap.Lock())
-                    {
-                        var bytes=pixels.Bytes;
-                        for(var y=0;y<pixels.Height;y++)System.Runtime.InteropServices.Marshal.Copy(bytes,y*pixels.RowBytes,buffer.Address+y*buffer.RowBytes,pixels.Width*4);
-                    }
+                    var bitmap=LoadThumbnail(file);
                     list.Add(bitmap);decoded[file]=bitmap;
                 }
             }
@@ -36,6 +30,13 @@ public sealed class PetAssets : IDisposable
             return assets;
         }
         catch{assets.Dispose();throw;}
+    }
+    public static Bitmap LoadThumbnail(string file,int maxEdge=256)
+    {
+        using var pixels=PngPreviewDecoder.Decode(file,maxEdge);
+        var bitmap=new WriteableBitmap(new Avalonia.PixelSize(pixels.Width,pixels.Height),new Avalonia.Vector(96,96),Avalonia.Platform.PixelFormat.Rgba8888,Avalonia.Platform.AlphaFormat.Premul);
+        try{using var buffer=bitmap.Lock();var bytes=pixels.Bytes;for(var y=0;y<pixels.Height;y++)System.Runtime.InteropServices.Marshal.Copy(bytes,y*pixels.RowBytes,buffer.Address+y*buffer.RowBytes,pixels.Width*4);return bitmap;}
+        catch{bitmap.Dispose();throw;}
     }
     public void Dispose(){foreach(var bitmap in Frames.Values.SelectMany(x=>x).Distinct())bitmap.Dispose();Frames.Clear();}
 }

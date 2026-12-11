@@ -17,6 +17,7 @@ public sealed class PetEditorViewModel : ObservableObject
     public IReadOnlyList<FrameInfo> Frames=>Resource?.Frames.GetValueOrDefault(SelectedAction)??[];
     public IReadOnlyList<ResourceIssue> Issues=>Resource?.Issues??[];
     public bool IsBusy {get;private set;}
+    public bool LastOperationSucceeded {get;private set;}
     public string Status {get;private set;}="";
     public bool CanEdit=>Resource is {} r&&Pets.Any(p=>p.Directory==r.Directory&&!p.IsReadOnly);
     public string ActiveDirectory=>string.IsNullOrEmpty(owner.Settings.PetDirectory)?BundledDirectory:owner.Settings.PetDirectory;
@@ -46,13 +47,13 @@ public sealed class PetEditorViewModel : ObservableObject
     public Task MoveFrameAsync(int from,int to)=>Run(async()=>{RequireEditable();if(Action is not {} a||from<0||to<0||from>=Frames.Count||to>=Frames.Count)return;var ordered=Frames.Select(f=>f.Path).ToList();var frame=ordered[from];ordered.RemoveAt(from);ordered.Insert(to,frame);a.Frames=ordered;Resource=await resources.SaveAsync(Resource!.Directory,Resource.Manifest);ResourceChanged?.Invoke();ReloadActive();});
     public Task DeleteActionAsync()=>Run(async()=>{RequireEditable();Resource=await resources.DeleteActionAsync(Resource!.Directory,SelectedAction);SelectedAction=Resource.Manifest.Actions.Keys.First();await RefreshList();ResourceChanged?.Invoke();ReloadActive();});
     public Task DeletePetAsync()=>Run(async()=>{RequireEditable();var dir=Resource!.Directory;await resources.DeleteAsync(dir);if(ActiveDirectory==dir){owner.Settings.PetDirectory="";owner.Save();ActivePetChanged?.Invoke();}await RefreshList();await Select(ActiveDirectory);});
-    public Task ActivateAsync()=>Run(()=>{if(Resource is null)return Task.CompletedTask;owner.Settings.PetDirectory=Resource.Directory;owner.Save();ActivePetChanged?.Invoke();return Task.CompletedTask;});
+    public Task ActivateAsync()=>Run(()=>{if(Resource is null)return Task.CompletedTask;owner.Settings.PetDirectory=Resource.Directory;owner.Save();ActivePetChanged?.Invoke();ResourceChanged?.Invoke();return Task.CompletedTask;});
     void ReloadActive(){if(Resource?.Directory==ActiveDirectory)ActivePetChanged?.Invoke();}
     void RequireEditable(){if(!CanEdit)throw new InvalidOperationException("Import a copy to edit / 请先导入副本再编辑");}
     async Task Run(Func<Task> work)
     {
-        if(IsBusy)return;IsBusy=true;Status="处理中 / Working…";Notify();
-        try{await work();Status=Issues.Count>0?string.Join("\n",Issues.Select(i=>i.Path+": "+i.Message)):"已完成 / Done";}
+        if(IsBusy)return;IsBusy=true;LastOperationSucceeded=false;Status="处理中 / Working…";Notify();
+        try{await work();LastOperationSucceeded=true;Status=Issues.Count>0?string.Join("\n",Issues.Select(i=>i.Path+": "+i.Message)):"已完成 / Done";}
         catch(Exception e){Status="失败 / Failed: "+e.Message;owner.Store.Log("Pet editor: "+e.GetType().Name);}
         finally{IsBusy=false;Notify();}
     }
