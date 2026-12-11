@@ -303,15 +303,18 @@ public sealed class PetWindow : Window
     {
         if(!vm.Settings.Notifications||RuleEngine.IsQuiet(DateTime.Now.Hour,vm.Settings.QuietStart,vm.Settings.QuietEnd))return;
         dashboard.SetStatus("● "+s+" · "+DateTime.Now.ToString("HH:mm:ss"));
-        var toast=new Window{Title="DesktopPet Monitor · Notification",Width=320,Height=100,Topmost=true,CanResize=false,ShowInTaskbar=false,WindowDecorations=WindowDecorations.None,
-            Content=new Border{Padding=new Thickness(20),Background=Brush.Parse("#202737"),Child=new TextBlock{Text="DesktopPet Monitor\n"+s,Foreground=Brushes.White,FontSize=18}}};
-        toast.Show();toast.Position=new(Position.X,Math.Max(0,Position.Y-110));
+        var palette=UiPalette.For(vm.Settings.LightTheme);
+        var accent=s==PetState.Warning?palette.Warning:palette.AccentBright;
+        var toast=new Window{Title="DesktopPet Monitor · Notification",Width=300,Height=84,Topmost=true,CanResize=false,ShowInTaskbar=false,WindowDecorations=WindowDecorations.None,
+            Background=Brushes.Transparent,TransparencyLevelHint=[WindowTransparencyLevel.Transparent],
+            Content=new Border{Padding=new Thickness(14,12),CornerRadius=new CornerRadius(12),Background=palette.PanelBg,BorderBrush=accent,BorderThickness=new Thickness(1.5),
+                Child=new StackPanel{Spacing=4,Children={
+                    new TextBlock{Text="DesktopPet Monitor",FontSize=11,FontWeight=FontWeight.SemiBold,Foreground=palette.TextMuted},
+                    new TextBlock{Text="● "+s+"  ·  "+DateTime.Now.ToString("HH:mm:ss"),FontSize=15,FontWeight=FontWeight.SemiBold,Foreground=palette.TextPrimary}
+                }}}};
+        toast.Show();toast.Position=new(Position.X,Math.Max(0,Position.Y-96));
         var dismiss=new DispatcherTimer{Interval=TimeSpan.FromSeconds(5)};dismiss.Tick+=(_,_)=>{dismiss.Stop();toast.Close();};dismiss.Start();
         if(vm.Settings.Sound)PlatformWindow.Beep();
     }
-    public static IBrush MetricBrush(string color, bool light)
-    {
-        try { return Brush.Parse(light && color.Equals("#7BD3CF",StringComparison.OrdinalIgnoreCase) ? "#147A78" : color); }
-        catch (FormatException) { return light ? Brushes.DarkSlateGray : Brushes.White; }
-    }
+    public static IBrush MetricBrush(string color, bool light) => UiTheme.ResolveMetricBrush(color, light);
 }

@@ -11,7 +11,7 @@ namespace DesktopPet.App;
 public sealed class PetApplication : Application
 {
     IHost? host;
-    public override void Initialize() { Styles.Add(new FluentTheme()); RequestedThemeVariant=Avalonia.Styling.ThemeVariant.Dark; }
+    public override void Initialize() { Styles.Add(new FluentTheme()); UiTheme.Register(this); RequestedThemeVariant=Avalonia.Styling.ThemeVariant.Dark; }
     public override void OnFrameworkInitializationCompleted()
     {
         if(ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
