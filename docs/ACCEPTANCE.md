@@ -22,10 +22,20 @@
 | Widgets 实时数据与编辑 | Pass | CPU/内存/时间实时显示；编辑名称立即更新预览、保存并重启恢复；顺序/预设/宽高/字体/颜色/格式/显示配置保留 |
 | AI 额度 | Pass | 实际官方 Codex/Antigravity CLI 返回额度窗口；错误路径显示Unavailable，无伪造0%；真0额度由解析测试保留 |
 | Windows 自包含包 | Pass | package.ps1；包内 --self-test / --smoke-ui 返回0；实际打开设置与预览 |
-| Windows/macOS 自动化 | Pass | 集成分支 Actions run 48772937697：双平台测试、打包和本机启动检查通过；正式Release还会重跑同样检查 |
+| Windows/macOS 自动化 | Pass | 最终PR 48776677258、main 48777072590、正式Release 48777083127：双平台测试、打包和本机启动检查通过 |
+| 公开下载包验证 | Pass | 48777446453：重新下载两个平台包，SHA-256均匹配；下载的Windows程序 --self-test / --smoke-ui 返回0 |
 | macOS Spaces/全屏/菜单栏/穿透人工验收 | 待验证 | 按用户决策不阻塞本次Windows优先发布 |
 
 ## 独立审查与修复
+
+正式发布：[v0.2.0](https://github.com/MagicGunner/desktop-pet-monitor/releases/tag/v0.2.0)，发布提交 `b6c8f64d760445b1083052e8aee3e6fafac5c677`，经审查的 [PR #1](https://github.com/MagicGunner/desktop-pet-monitor/pull/1) 已合并。
+
+[原生发布流水线](https://github.com/MagicGunner/desktop-pet-monitor/actions/runs/48777083127) 与 [公开下载验证](https://github.com/MagicGunner/desktop-pet-monitor/actions/runs/48777446453) 均成功。
+
+| 正式公开资产 | SHA-256 |
+|---|---|
+| Windows x64 ZIP | `57c6865b67e32ad400060ba85d9966da81984ddb5194a89319e4ce90c92bf226` |
+| macOS ARM64 ZIP | `13ffa173c93aba0d9857c55891556527fb2e2975eafc163ef9b374d8e8ae31ff` |
 
 独立只读审查发现并修复4项真实缺陷：窄长图片仅限制宽度造成过大解码缓存、默认动作被Idle覆盖、坏帧情况下重排索引错位、动作目录枚举绕过异步错误处理。复审确认闭环，未发现新增P1/P2。
 
