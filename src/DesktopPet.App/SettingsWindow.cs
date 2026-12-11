@@ -1,52 +1,29 @@
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Platform.Storage;
-using DesktopPet.Core;
 using DesktopPet.Infrastructure;
-using System.Text.Json;
-
 namespace DesktopPet.App;
 public sealed partial class SettingsWindow : Window
 {
-    sealed record PetChoice(string Directory,string Name){public override string ToString()=>Name;}
-    readonly MonitorViewModel vm;readonly PetWindow pet;
-    readonly TextBlock message=new(){TextWrapping=TextWrapping.Wrap,Foreground=Brush.Parse("#7BD3CF")};
-    public SettingsWindow(MonitorViewModel vm,PetWindow pet)
-    {
-        this.vm=vm;this.pet=pet;Title="DesktopPet Monitor · Settings";Width=860;Height=700;MinWidth=720;MinHeight=560;
-        Width=1120;Height=820;MinWidth=640;MinHeight=500;BuildShell();Closed+=(_,_)=>{foreach(var close in cleanup)close();cleanup.Clear();};
-    }
-    static StackPanel Column()=>new(){Spacing=12};
-    static TextBlock Text(string value)=>new(){Text=value,TextWrapping=TextWrapping.Wrap};
-    static void Check(StackPanel p,string name,bool value,Action<bool> set){var c=new CheckBox{Content=name,IsChecked=value};c.IsCheckedChanged+=(_,_)=>set(c.IsChecked==true);p.Children.Add(c);}
-    static TextBox Input(StackPanel p,string name,string value,Action<string> set){p.Children.Add(Text(name));var t=new TextBox{Text=value};t.TextChanged+=(_,_)=>set(t.Text??"");p.Children.Add(t);return t;}
-    static void Number(StackPanel p,string name,double value,double min,double max,Action<double> set){p.Children.Add(Text(name));var n=new NumericUpDown{Value=(decimal)value,Minimum=(decimal)min,Maximum=(decimal)max,Increment=1};n.ValueChanged+=(_,_)=>{if(n.Value is decimal v)set((double)v);};p.Children.Add(n);}
-    void Save(){try{vm.Save();pet.Apply();message.Text="已保存 / Saved";}catch(Exception e){message.Text="保存失败 / Save failed: "+e.Message;}}
-    Control General()
-    {
-        var p=Column();var s=vm.Settings; var language=new ComboBox{ItemsSource=new[]{"中文 / English","English"},SelectedIndex=s.Language=="en"?1:0};language.SelectionChanged+=(_,_)=>{s.Language=language.SelectedIndex==1?"en":"zh";BuildShell();};p.Children.Add(language); Check(p,L("紧凑模式","Compact mode"),s.CompactMode,v=>s.CompactMode=v);Number(p,L("休眠等待秒数","Sleep after seconds"),s.SleepAfterSeconds,10,86400,v=>s.SleepAfterSeconds=(int)v);
-        Check(p,"置顶 / Always on top",s.Topmost,v=>s.Topmost=v);Check(p,"锁定位置 / Lock position",s.Locked,v=>s.Locked=v);
-        Check(p,"鼠标穿透（托盘可恢复）/ Click through",s.ClickThrough,v=>s.ClickThrough=v);
-        Check(p,"浅色主题 / Light theme",s.LightTheme,v=>{s.LightTheme=v;pet.Apply();BuildShell();});
-        Number(p,"缩放百分比 / Scale %",s.Scale*100,25,300,v=>s.Scale=v/100);Number(p,"透明度 / Opacity %",s.Opacity*100,20,100,v=>s.Opacity=v/100);
-        Number(p,"动画速度 / Speed %",s.Speed*100,10,400,v=>s.Speed=v/100);Number(p,"渲染刷新上限 / Render refresh FPS",s.Fps,1,60,v=>s.Fps=(int)v);
-        Number(p,"系统采样间隔（秒）/ Sampling seconds",s.SampleSeconds,1,60,v=>s.SampleSeconds=(int)v);
-        p.Children.Add(Text("界面采用中英双语。关闭设置窗口不会退出桌宠。\nmacOS Space / 全屏行为待实机验收。"));
-        p.Children.Add(PetWindow.Button("启用开机启动 / Enable startup",()=>Startup(true)));p.Children.Add(PetWindow.Button("关闭开机启动 / Disable startup",()=>Startup(false)));return p;
-    }
-    void Startup(bool enabled){try{StartupService.Set(enabled);message.Text="开机启动已更新 / Startup updated";}catch(Exception e){message.Text=e.Message;}}
-    Control Rules()
-    {
-        var p=Column();Check(p,"启用联动 / Enable rules",vm.Settings.RulesEnabled,v=>vm.Settings.RulesEnabled=v);Check(p,"启用提示 / Notifications",vm.Settings.Notifications,v=>vm.Settings.Notifications=v);Check(p,"提醒音 / Sound",vm.Settings.Sound,v=>vm.Settings.Sound=v);
-        Number(p,"安静时段开始（小时）/ Quiet start",vm.Settings.QuietStart,0,23,v=>vm.Settings.QuietStart=(int)v);Number(p,"安静时段结束 / Quiet end",vm.Settings.QuietEnd,0,23,v=>vm.Settings.QuietEnd=(int)v);
-        foreach(var rule in vm.Settings.Rules){p.Children.Add(Text(rule.Metric+" → "+rule.State));Check(p,"启用 / Enabled",rule.Enabled,v=>rule.Enabled=v);Number(p,"阈值 / Threshold",rule.Threshold,0,100,v=>rule.Threshold=v);Number(p,"持续秒数 / Duration",rule.DurationSeconds,0,3600,v=>rule.DurationSeconds=(int)v);Number(p,"优先级 / Priority",rule.Priority,0,100,v=>rule.Priority=(int)v);}
-        p.Children.Add(Text("规则持续满足只提醒一次；恢复后可重新提醒。任务生命周期未有可靠来源时不触发 AI 任务事件。"));return p;
-    }
-    Control About(){var p=Column();p.Children.Add(Text("DesktopPet Monitor · 0.1.0\n.NET 10 · Avalonia · MIT\n本机处理监控数据，用户资源不会随升级覆盖。\n更新方式：从项目 GitHub Releases 手动下载。\n未签名 / Unsigned\n配置目录："+vm.Store.Root));CopyPath(p,vm.Store.Root);p.Children.Add(PetWindow.Button("查看更新 / Check releases",()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/MagicGunner/desktop-pet-monitor/releases"){UseShellExecute=true})));return p;}
+ readonly MonitorViewModel vm;readonly PetWindow pet;
+ readonly TextBlock message=new(){TextWrapping=TextWrapping.Wrap,Foreground=Brush.Parse("#48A99D")};
+ public SettingsWindow(MonitorViewModel vm,PetWindow pet){this.vm=vm;this.pet=pet;Title="DesktopPet Monitor · Settings";Width=1120;Height=820;MinWidth=640;MinHeight=500;BuildShell();Closed+=(_,_)=>{foreach(var close in cleanup)close();cleanup.Clear();};}
+ static StackPanel Column()=>new(){Spacing=9};
+ static TextBlock Text(string value)=>new(){Text=value,TextWrapping=TextWrapping.Wrap};
+ static Button Button(string label,Action action){var b=new Button{Content=Text(label),MinHeight=36,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Center,Padding=new(12,8)};b.Click+=(_,_)=>action();return b;}
+ static void Check(StackPanel p,string label,bool value,Action<bool> set){var c=new CheckBox{Content=Text(label),IsChecked=value};c.IsCheckedChanged+=(_,_)=>set(c.IsChecked==true);p.Children.Add(c);}
+ static TextBox Input(StackPanel p,string label,string value,Action<string> set){var field=Column();field.Spacing=5;field.Children.Add(Text(label));var t=new TextBox{Text=value,MinHeight=34};t.TextChanged+=(_,_)=>set(t.Text??"");field.Children.Add(t);p.Children.Add(field);return t;}
+ static void Number(StackPanel p,string label,double value,double min,double max,Action<double> set){var field=new Grid{ColumnDefinitions=new("*,128"),ColumnSpacing=10};var text=Text(label);text.VerticalAlignment=VerticalAlignment.Center;field.Children.Add(text);var n=new NumericUpDown{Value=(decimal)value,Minimum=(decimal)min,Maximum=(decimal)max,Increment=1,MinHeight=34};n.ValueChanged+=(_,_)=>{if(n.Value is decimal v)set((double)v);};Grid.SetColumn(n,1);field.Children.Add(n);p.Children.Add(field);}
+ async void Save(){try{if(currentPage=="Pets"&&vm.PetEditor.CanEdit){await vm.PetEditor.SaveAsync();if(!vm.PetEditor.LastOperationSucceeded){message.Text=vm.PetEditor.Status;return;}}vm.Save();pet.Apply();message.Text=L("已保存","Saved");}catch(Exception e){message.Text=L("保存失败","Save failed")+": "+e.Message;}}
+ StackPanel Section(string title){var p=Column();p.Children.Add(new TextBlock{Text=title,FontSize=18,FontWeight=FontWeight.SemiBold,Margin=new(0,0,0,7)});return p;}
+ Control General(){var s=vm.Settings;var appearance=Section(L("外观","Appearance"));var interaction=Section(L("交互","Interaction"));var performance=Section(L("性能与动画","Performance & animation"));var startup=Section(L("启动与语言","Startup & language"));
+ Check(appearance,L("浅色主题","Light theme"),s.LightTheme,v=>{s.LightTheme=v;pet.Apply();BuildShell();});Check(appearance,L("紧凑面板","Compact panel"),s.CompactMode,v=>s.CompactMode=v);Number(appearance,L("缩放 %","Scale %"),s.Scale*100,25,300,v=>s.Scale=v/100);Number(appearance,L("透明度 %","Opacity %"),s.Opacity*100,20,100,v=>s.Opacity=v/100);
+ Check(interaction,L("始终置顶","Always on top"),s.Topmost,v=>s.Topmost=v);Check(interaction,L("锁定位置","Lock position"),s.Locked,v=>s.Locked=v);Check(interaction,L("鼠标穿透 · 托盘恢复","Click through · restore via tray"),s.ClickThrough,v=>s.ClickThrough=v);Number(interaction,L("休眠等待秒数","Sleep after seconds"),s.SleepAfterSeconds,10,86400,v=>s.SleepAfterSeconds=(int)v);
+ Number(performance,L("动画速度 %","Animation speed %"),s.Speed*100,10,400,v=>s.Speed=v/100);Number(performance,L("渲染刷新上限 FPS","Render refresh FPS"),s.Fps,1,60,v=>s.Fps=(int)v);Number(performance,L("系统采样秒数","Sampling seconds"),s.SampleSeconds,1,60,v=>s.SampleSeconds=(int)v);performance.Children.Add(new TextBlock{Text=L("动作帧率请在角色页面单独配置。","Configure action FPS separately on the Pets page."),Foreground=Muted,TextWrapping=TextWrapping.Wrap});
+ var language=new ComboBox{ItemsSource=new[]{"中文 / English","English"},SelectedIndex=s.Language=="en"?1:0,HorizontalAlignment=HorizontalAlignment.Stretch};language.SelectionChanged+=(_,_)=>{s.Language=language.SelectedIndex==1?"en":"zh";BuildShell();};startup.Children.Add(language);startup.Children.Add(Row(Button(L("启用开机启动","Enable startup"),()=>Startup(true)),Button(L("关闭开机启动","Disable startup"),()=>Startup(false))));startup.Children.Add(Text(L("关闭设置不会退出桌宠。macOS 专属桌面行为待验证。","Closing settings keeps your pet running. macOS desktop-specific behavior is pending verification.")));return ColumnsWithLimit(2,Card(appearance),Card(interaction),Card(performance),Card(startup));}
+ void Startup(bool enabled){try{StartupService.Set(enabled);message.Text=L("开机启动已更新","Startup updated");}catch(Exception e){message.Text=e.Message;}}
+ Control Rules(){var general=Section(L("联动与提醒","Rules & notifications"));Check(general,L("启用联动","Enable rules"),vm.Settings.RulesEnabled,v=>vm.Settings.RulesEnabled=v);Check(general,L("启用提示","Notifications"),vm.Settings.Notifications,v=>vm.Settings.Notifications=v);Check(general,L("提醒音","Sound"),vm.Settings.Sound,v=>vm.Settings.Sound=v);Number(general,L("安静开始小时","Quiet start hour"),vm.Settings.QuietStart,0,23,v=>vm.Settings.QuietStart=(int)v);Number(general,L("安静结束小时","Quiet end hour"),vm.Settings.QuietEnd,0,23,v=>vm.Settings.QuietEnd=(int)v);var cards=new List<Control>{Card(general)};foreach(var r in vm.Settings.Rules){var p=Section(r.Metric+" → "+r.State);Check(p,L("启用","Enabled"),r.Enabled,v=>r.Enabled=v);Number(p,L("阈值","Threshold"),r.Threshold,0,100,v=>r.Threshold=v);Number(p,L("持续秒数","Duration seconds"),r.DurationSeconds,0,3600,v=>r.DurationSeconds=(int)v);Number(p,L("优先级","Priority"),r.Priority,0,100,v=>r.Priority=(int)v);cards.Add(Card(p));}return ColumnsWithLimit(2,cards.ToArray());}
+ Control About(){var p=Section("DesktopPet Monitor");p.Children.Add(Text(typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3)??"Development"));p.Children.Add(Text(".NET 10 · Avalonia · MIT"));p.Children.Add(Text(L("监控数据在本机处理，用户资源独立保存。","Monitoring stays local; custom resources are stored separately.")));p.Children.Add(Text(L("从 GitHub Releases 手动下载更新。应用未签名，macOS 桌面专属行为待验证。","Download updates from GitHub Releases. The application is unsigned; macOS desktop-specific behavior awaits verification.")));CopyPath(p,vm.Store.Root);p.Children.Add(Button(L("查看更新","Check releases"),()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/MagicGunner/desktop-pet-monitor/releases"){UseShellExecute=true})));return p;}
 }
-
-
 

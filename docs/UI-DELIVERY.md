@@ -21,3 +21,15 @@ No changes to Core, Infrastructure, providers, preview engine or platform adapte
 Windows visual inspection and screenshots are delegated to the integrating Codex agent to avoid two agents controlling the same desktop. These are **NotRun in this UI worktree**: small/large window visual acceptance, theme switching visual acceptance, language visual acceptance, native picker end-to-end screenshots. macOS manual behavior remains pending verification.
 
 The user's original Antigravity assignment was explicitly reassigned to Codex after official CLI quota exhaustion. This implementation is not represented as an Antigravity deliverable.
+
+## Visual acceptance follow-up
+
+- Replaced loose full-width General controls with responsive appearance/interaction/performance/startup groups and compact labeled numeric rows.
+- Added selected navigation state and spacing. Cards use AdaptiveColumns to fill available width with 1/2/3 columns.
+- General, Rules and About use the language selector; About reads assembly version.
+- Frame list sits beneath preview. Button labels wrap; property controls are compact.
+- Widgets restore editable metric source and show actual history sparkline, fitted width and configured dimensions.
+- AI states have distinct icons/colors; thumbnails use the integrating core's bounded LoadThumbnail API.
+- Save all on Pets awaits the resource save and respects LastOperationSucceeded before reporting success.
+
+This follow-up depends on the integrating core's PetAssets.LoadThumbnail and PetEditorViewModel.LastOperationSucceeded APIs. GUI verification remains with the integrating agent.
