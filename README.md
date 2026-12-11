@@ -3,7 +3,7 @@
 A configurable .NET 10 / Avalonia desktop companion for Windows and macOS.
 透明桌宠、本机性能监控、可配置面板与可扩展 AI 额度 Provider。
 
-**v0.1.0 — Windows priority.** macOS-specific desktop behavior remains pending verification.
+**v0.2.0 — PNG animation studio, Windows priority.** macOS-specific desktop behavior remains pending verification.
 See [acceptance](docs/ACCEPTANCE.md).
 
 ![Settings](docs/screenshots/settings.png)
@@ -24,8 +24,9 @@ system security. On managed devices, approval from the administrator may be need
 ## Usage / 使用
 
 - Drag the pet to move; right-click the pet or choose Settings from the tray/menu bar.
-- Settings → Pets → Import folder accepts a transparent PNG folder or PNG action folders.
-  Select an imported directory and click Select pet. No recompilation is needed.
+- Settings → Pets accepts character folders, ZIP packs, action folders and multiple PNG files.
+  Preview immediately, edit FPS/loop/speed/scale/offset, reorder frames, replace/add/delete actions,
+  then activate the character. Imported resources are independent copies. No recompilation is needed.
 - Settings → Widgets: add/remove, select a metric and visualization, rename, set color,
   font, width, format and refresh interval. Drag a row or use ↑/↓ to reorder.
 - Save all persists the layout. Save/load named presets; disable Show panel for pet-only mode.
@@ -58,12 +59,15 @@ system security. On managed devices, approval from the administrator may be need
 ```
 
 Supported states: Idle, Walk, Sleep, Thinking, Working, Happy, Warning, Interaction.
-Missing actions use Idle, then the first available action. Invalid/missing characters
-fall back to the bundled Orbit. Names are case-sensitive in explicit manifests.
+Missing actions use the configured fallback, then Idle, then the first available action. Invalid/missing characters
+fall back to the bundled Orbit. Action names are case-insensitive.
 Without `pet.json`, PNGs in the root or state-named subfolders are recognized automatically.
-Use zero-padded filenames for sequence ordering. Up to 512 frames, 8 MB per frame;
+Filenames use natural ordering (1, 2, 10); explicit frame lists preserve custom ordering. Up to 512 frames, 8 MB per frame;
 frames are decoded at a bounded width. GIF/WebP animation is not implemented yet.
 Import copies resources into the user's own library. Never publish private imported images.
+
+See [PNG character guide](docs/PNG-CHARACTERS.md) for versioned `pet.json`, ZIP imports,
+per-action settings, damaged-frame handling, state priorities and storage behavior.
 
 ## Build / 开发
 

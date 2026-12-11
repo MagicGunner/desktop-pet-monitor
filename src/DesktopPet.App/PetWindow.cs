@@ -94,16 +94,15 @@ public sealed class PetWindow : Window
     public void SetState(PetState next,bool force=false)
     {
         if(next is PetState.Happy or PetState.Interaction)player.Trigger(next.ToString(),force);
-        else{continuousState=next;player.SetPersistent(next.ToString());}
+        else{continuousState=next;player.SetPersistent(EffectiveState().ToString());}
         DrawFrame();
     }
     void Animate()
     {
         var now=animationClock.Elapsed;var delta=now-lastTick;lastTick=now;if(!IsVisible)return;
-        var state=continuousState;
-        if(state==PetState.Idle)state=DateTimeOffset.Now<movingUntil?PetState.Walk:(DateTimeOffset.Now-lastInteraction).TotalSeconds>=vm.Settings.SleepAfterSeconds?PetState.Sleep:PetState.Idle;
-        player.SetPersistent(state.ToString());player.Speed=vm.Settings.Speed;player.Advance(delta);DrawFrame();
+        player.SetPersistent(EffectiveState().ToString());player.Speed=vm.Settings.Speed;player.Advance(delta);DrawFrame();
     }
+    PetState EffectiveState()=>continuousState!=PetState.Idle?continuousState:DateTimeOffset.Now<movingUntil?PetState.Walk:(DateTimeOffset.Now-lastInteraction).TotalSeconds>=vm.Settings.SleepAfterSeconds?PetState.Sleep:PetState.Idle;
     void DrawFrame(){if(frames.TryGetValue(player.Action,out var list)&&list.Count>0){pet.Source=list[Math.Min(player.FrameIndex,list.Count-1)];var spec=player.Current!;pet.RenderTransform=new TransformGroup{Children={new ScaleTransform(manifest.DefaultScale*spec.Scale,manifest.DefaultScale*spec.Scale),new TranslateTransform(manifest.OffsetX+spec.OffsetX,manifest.OffsetY+spec.OffsetY)}};}}
     void ClampPosition()
     {
