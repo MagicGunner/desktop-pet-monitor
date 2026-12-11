@@ -16,12 +16,13 @@ public sealed class SettingsWindow : Window
     public SettingsWindow(MonitorViewModel vm,PetWindow pet)
     {
         this.vm=vm;this.pet=pet;Title="DesktopPet Monitor · Settings";Width=860;Height=700;MinWidth=720;MinHeight=560;
+        Background=Brush.Parse(vm.Settings.LightTheme?"#F5F7FA":"#151B28");
         var root=new DockPanel{Margin=new Thickness(24)};
         var header=new StackPanel{Spacing=6,Margin=new Thickness(0,0,0,20)};
         header.Children.Add(new TextBlock{Text="DesktopPet Monitor",FontSize=28,FontWeight=FontWeight.Bold});header.Children.Add(new TextBlock{Text="你的桌面伙伴 · Your desktop companion",Foreground=Brushes.Gray});DockPanel.SetDock(header,Dock.Top);root.Children.Add(header);
         var footer=new StackPanel{Spacing=8,Margin=new Thickness(0,12,0,0)};footer.Children.Add(message);footer.Children.Add(PetWindow.Button("保存全部 / Save all",Save));DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);
         var tabs=new TabControl();
-        void Tab(string name,Control content)=>tabs.Items.Add(new TabItem{Header=name,Content=new ScrollViewer{Content=content,Margin=new Thickness(0,16,0,0)}});
+        void Tab(string name,Control content)=>tabs.Items.Add(new TabItem{Header=name,FontSize=14,Content=new ScrollViewer{Content=content,Margin=new Thickness(0,16,0,0)}});
         Tab("通用 / General",General());Tab("角色 / Pets",Pets());Tab("面板 / Widgets",Widgets());Tab("AI",Ai());Tab("规则 / Rules",Rules());Tab("关于 / About",About());root.Children.Add(tabs);Content=root;
     }
     static StackPanel Column()=>new(){Spacing=12};

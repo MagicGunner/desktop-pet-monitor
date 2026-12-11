@@ -12,6 +12,7 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     public Dictionary<string,MetricValue> Metrics {get;}=[];
     public Dictionary<string,Queue<double>> History {get;}=[];
     readonly ISystemMetrics sampler;
+    readonly IReadOnlyList<IAiUsageProvider> providers;
     readonly CancellationTokenSource stop=new();
     readonly RuleEngine rules=new();
     readonly SemaphoreSlim aiGate=new(1,1);
@@ -19,8 +20,8 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     public event Action<PetState,bool>? StateChanged;
     public string AiStatus {get;private set;}="未配置 / Not configured";
     public string[] MetricIds=>new[]{"cpu","memory","memory.used","memory.total","network.up","network.down","clock","gpu","cpu.temp","gpu.temp","codex.primary","codex.secondary","antigravity.status"}.Concat(Metrics.Keys).Distinct().ToArray();
-    public MonitorViewModel(SettingsStore store,PetLibrary library,ISystemMetrics sampler)
-    {Store=store;Library=library;this.sampler=sampler;Settings=store.Load();}
+    public MonitorViewModel(SettingsStore store,PetLibrary library,ISystemMetrics sampler,AppSettings settings,IEnumerable<IAiUsageProvider> providers)
+    {Store=store;Library=library;this.sampler=sampler;Settings=settings;this.providers=providers.ToArray();}
     public void Start(){ _=Task.Run(SampleLoop);_=Task.Run(AiLoop); }
     async Task SampleLoop()
     {
@@ -48,13 +49,18 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
         if(!await aiGate.WaitAsync(0,stop.Token))return;
         try
         {
-            var snapshot=Settings.CodexEnabled?await new CodexUsageProvider(()=>Settings.CodexPath).GetUsageAsync(stop.Token):new AiUsageSnapshot("codex",DateTimeOffset.Now,"未配置 / Not configured",new Dictionary<string,MetricValue>());
+            foreach(var provider in providers)
+            {
+            AiUsageSnapshot snapshot;
+            try { snapshot=provider.ProviderId=="codex"&&!Settings.CodexEnabled?new("codex",DateTimeOffset.Now,"未配置 / Not configured",new Dictionary<string,MetricValue>()):await provider.GetUsageAsync(stop.Token); }
+            catch(Exception e) when(e is not OperationCanceledException){snapshot=new(provider.ProviderId,DateTimeOffset.Now,"Unavailable",new Dictionary<string,MetricValue>());Store.Log(provider.ProviderId+": "+e.GetType().Name);}
             await Dispatcher.UIThread.InvokeAsync(()=>{
-                foreach(var key in Metrics.Keys.Where(k=>k.StartsWith("codex.")).ToArray())Metrics.Remove(key);
+                foreach(var key in Metrics.Keys.Where(k=>k.StartsWith(provider.ProviderId+".")).ToArray())Metrics.Remove(key);
                 foreach(var pair in snapshot.Metrics)Metrics[pair.Key]=pair.Value;
-                Metrics["antigravity.status"]=new(null,"","不支持 / Unsupported");
-                AiStatus=$"{snapshot.Status} · {snapshot.UpdatedAt:HH:mm:ss}";Updated?.Invoke();
+                Metrics[provider.ProviderId+".status"]=new(null,"",snapshot.Status);
+                if(provider.ProviderId=="codex")AiStatus=$"{snapshot.Status} · {snapshot.UpdatedAt:HH:mm:ss}";Updated?.Invoke();
             });
+            }
         }finally{aiGate.Release();}
     }
     public void Save(){Store.Save(Settings);OnPropertyChanged(nameof(Settings));Updated?.Invoke();}

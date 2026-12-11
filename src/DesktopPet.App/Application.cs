@@ -18,6 +18,9 @@ public sealed class PetApplication : Application
         {
             host=Host.CreateDefaultBuilder().ConfigureServices(s=>{
                 s.AddSingleton<SettingsStore>(); s.AddSingleton<PetLibrary>(); s.AddSingleton<ISystemMetrics,SystemMetrics>();
+                s.AddSingleton(sp=>sp.GetRequiredService<SettingsStore>().Load());
+                s.AddSingleton<IAiUsageProvider>(sp=>new CodexUsageProvider(()=>sp.GetRequiredService<AppSettings>().CodexPath));
+                s.AddSingleton<IAiUsageProvider,AntigravityUsageProvider>();
                 s.AddSingleton<MonitorViewModel>();s.AddSingleton<PetWindow>();
             }).Build();
             desktop.ShutdownMode=ShutdownMode.OnExplicitShutdown;

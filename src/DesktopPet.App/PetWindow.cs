@@ -40,7 +40,7 @@ public sealed class PetWindow : Window
         timer.Tick+=(_,_)=>Animate();timer.Interval=TimeSpan.FromSeconds(1d/vm.Settings.Fps);
         vm.Updated+=RenderWidgets;vm.StateChanged+=(s,notify)=>{if(DateTimeOffset.Now>interactionUntil)SetState(s);if(notify)Notify(s);};
         vm.Store.Log("Building tray");BuildTray();vm.Store.Log("Tray ready");Opened+=(_,_)=>{vm.Store.Log("Window opened");Apply();Position=new(vm.Settings.X,vm.Settings.Y);ClampPosition();timer.Start();vm.Start();};
-        Closed+=(_,_)=>{timer.Stop();savePosition.Stop();vm.Dispose();foreach(var b in frames.Values.SelectMany(x=>x))b.Dispose();};
+        Closed+=(_,_)=>{timer.Stop();savePosition.Stop();vm.Dispose();foreach(var b in frames.Values.SelectMany(x=>x).Distinct())b.Dispose();};
         Opened+=(_,_)=>ReloadPet();vm.Store.Log("Window constructor end");
     }
     public static Button Button(string text,Action action){var b=new Button{Content=text};b.Click+=(_,_)=>action();return b;}
@@ -68,20 +68,24 @@ public sealed class PetWindow : Window
     }
     public void ReloadPet()
     {
-        pet.Source=null;foreach(var b in frames.Values.SelectMany(x=>x))b.Dispose();frames.Clear();
+        pet.Source=null;foreach(var b in frames.Values.SelectMany(x=>x).Distinct())b.Dispose();frames.Clear();
         var path=string.IsNullOrWhiteSpace(vm.Settings.PetDirectory)?Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit"):vm.Settings.PetDirectory;
-        try{Load(path);}catch(Exception e){vm.Store.Log("Pet fallback: "+e.GetType().Name);foreach(var b in frames.Values.SelectMany(x=>x))b.Dispose();frames.Clear();Load(Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit"));}
+        try{Load(path);}catch(Exception e){vm.Store.Log("Pet fallback: "+e.GetType().Name);foreach(var b in frames.Values.SelectMany(x=>x).Distinct())b.Dispose();frames.Clear();Load(Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit"));}
         vm.Store.Log("Pet decoded");SetState(PetState.Idle,true);Apply();vm.Store.Log("Pet applied");
         void Load(string dir)
         {
             manifest=PetLibrary.Read(dir);
+            var decoded=new Dictionary<string,Bitmap>();
             foreach(var (key,spec) in manifest.Actions)
             {
                 var list=new List<Bitmap>();frames[key]=list;
                 foreach(var f in spec.Frames)
                 {
                     var file=PetLibrary.SafePath(dir,f);if(!File.Exists(file))continue;
-                    using var stream=File.OpenRead(file);var b=Bitmap.DecodeToWidth(stream,512);list.Add(b);
+                    if(decoded.TryGetValue(file,out var existing)){list.Add(existing);continue;}
+                    using var stream=File.OpenRead(file);
+                    using(var codec=SkiaSharp.SKCodec.Create(stream)){if(codec is null||codec.Info.Width>4096||codec.Info.Height>4096||codec.Info.Width<=0||codec.Info.Height<=0)throw new InvalidDataException("Image dimensions exceed 4096 pixels");}
+                    using var decode=File.OpenRead(file);var b=Bitmap.DecodeToWidth(decode,256);list.Add(b);decoded[file]=b;
                 }
             }
             if(!frames.Values.Any(x=>x.Count>0))throw new InvalidDataException("No decodable frame");
@@ -108,6 +112,10 @@ public sealed class PetWindow : Window
     {
         if(!vm.Settings.Notifications||RuleEngine.IsQuiet(DateTime.Now.Hour,vm.Settings.QuietStart,vm.Settings.QuietEnd))return;
         status.Text="● "+s+" · "+DateTime.Now.ToString("HH:mm:ss");
+        var toast=new Window{Title="DesktopPet Monitor · Notification",Width=320,Height=100,Topmost=true,CanResize=false,ShowInTaskbar=false,WindowDecorations=WindowDecorations.None,
+            Content=new Border{Padding=new Thickness(20),Background=Brush.Parse("#202737"),Child=new TextBlock{Text="DesktopPet Monitor\n"+s,Foreground=Brushes.White,FontSize=18}}};
+        toast.Show();toast.Position=new(Position.X,Math.Max(0,Position.Y-110));
+        var dismiss=new DispatcherTimer{Interval=TimeSpan.FromSeconds(5)};dismiss.Tick+=(_,_)=>{dismiss.Stop();toast.Close();};dismiss.Start();
         if(vm.Settings.Sound)PlatformWindow.Beep();
     }
     readonly Dictionary<string,(DateTimeOffset Time,string Config,Control View)> cache=[];

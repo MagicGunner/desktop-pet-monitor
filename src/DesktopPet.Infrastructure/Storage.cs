@@ -66,18 +66,21 @@ public sealed class PetLibrary(SettingsStore store)
             }
         }
         if(m.Actions is null || m.Actions.Count==0) throw new InvalidDataException("No PNG frames / 未找到 PNG 帧");
-        if(m.Actions.Sum(a=>a.Value.Frames.Count)>512) throw new InvalidDataException("Maximum 512 frames per pet.");
+        if(m.Actions.Any(a=>a.Value is null||a.Value.Frames is null)||m.Actions.Sum(a=>a.Value.Frames.Count)>512) throw new InvalidDataException("Maximum 512 valid frames per pet.");
         foreach(var a in m.Actions.Values)
         {
             a.Fps=double.IsFinite(a.Fps)?Math.Clamp(a.Fps,1,60):8;
             foreach(var f in a.Frames) { var full=SafePath(directory,f); if(!f.EndsWith(".png",StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Use PNG sequences."); if(File.Exists(full)&&new FileInfo(full).Length>8*1024*1024) throw new InvalidDataException("Frame exceeds 8 MB."); }
         }
-        m.Width=Math.Clamp(m.Width,32,512); m.Height=Math.Clamp(m.Height,32,512);
+        m.Width=double.IsFinite(m.Width)?Math.Clamp(m.Width,32,512):180; m.Height=double.IsFinite(m.Height)?Math.Clamp(m.Height,32,512):180;
+        m.OffsetX=double.IsFinite(m.OffsetX)?Math.Clamp(m.OffsetX,-256,256):0;m.OffsetY=double.IsFinite(m.OffsetY)?Math.Clamp(m.OffsetY,-256,256):0;
         return m;
     }
     public string Import(string source)
     {
-        var m=Read(source); var dest=Path.Combine(store.Pets,Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dest);
+        var m=Read(source);
+        if(m.Actions.Values.SelectMany(a=>a.Frames).Distinct().Select(f=>SafePath(source,f)).Where(File.Exists).Sum(f=>new FileInfo(f).Length)>256L*1024*1024)throw new InvalidDataException("Pet pack exceeds 256 MB.");
+        var dest=Path.Combine(store.Pets,Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dest);
         try
         {
             foreach(var f in m.Actions.Values.SelectMany(a=>a.Frames).Distinct())
