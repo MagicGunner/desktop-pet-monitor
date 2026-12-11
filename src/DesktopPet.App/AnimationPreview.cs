@@ -5,37 +5,88 @@ using Avalonia.Threading;
 using DesktopPet.Core;
 
 namespace DesktopPet.App;
-/// <summary>Reusable transparent preview backed by the same AnimationPlayer as the desktop pet.</summary>
+
+/// <summary>Transparent preview using the desktop player's frame cache.</summary>
 public sealed class AnimationPreview : Image, IDisposable
 {
-    readonly AnimationPlayer player=new();
-    readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(1d/60)};
-    readonly Stopwatch clock=Stopwatch.StartNew();
+    readonly AnimationPlayer player = new();
+    readonly DispatcherTimer timer = new();
+    readonly Stopwatch clock = Stopwatch.StartNew();
+    readonly PetSprite sprite;
     TimeSpan last;
-    PetAssets? assets;int version;bool disposed;
-    public int FrameIndex=>player.FrameIndex;
-    public bool IsPaused=>player.IsPaused;
-    public string CurrentAction=>player.Action;
-    public string? Error {get;private set;}
+    int version;
+    bool disposed;
+    bool attached;
+    string? error;
+
+    public int FrameIndex => player.FrameIndex;
+    public bool IsPaused => player.IsPaused;
+    public string CurrentAction => player.Action;
+    public string? Error => error ?? sprite.Error;
     public event Action? FrameChanged;
-    public AnimationPreview(){Stretch=Stretch.Uniform;timer.Tick+=(_,_)=>{var now=clock.Elapsed;player.Advance(now-last);last=now;ShowFrame();};AttachedToVisualTree+=(_,_)=>{last=clock.Elapsed;timer.Start();};DetachedFromVisualTree+=(_,_)=>timer.Stop();}
+
+    public AnimationPreview()
+    {
+        Stretch=Stretch.Uniform;
+        sprite=new(this);
+        sprite.Changed+=()=>FrameChanged?.Invoke();
+        timer.Tick+=(_,_) =>
+        {
+            var now=clock.Elapsed;
+            var previous=player.FrameIndex;
+            player.Advance(now-last);
+            last=now;
+            if(previous!=player.FrameIndex)ShowFrame();
+        };
+        AttachedToVisualTree+=(_,_)=>{attached=true;UpdateTimer();};
+        DetachedFromVisualTree+=(_,_)=>{attached=false;timer.Stop();};
+    }
+
     public async Task LoadAsync(string directory,string action="Idle")
     {
-        var current=++version;PetAssets next;
-        try{next=await Task.Run(()=>PetAssets.Load(directory));}catch(Exception e){if(current==version){Error=e.Message;FrameChanged?.Invoke();}return;}
+        var current=++version;
+        PetAssets next;
+        try {next=await PetAssets.LoadAsync(directory);}
+        catch(Exception e)
+        {
+            if(!disposed&&current==version){error=e.Message;FrameChanged?.Invoke();}
+            return;
+        }
         if(disposed||current!=version){next.Dispose();return;}
-        var previous=assets;assets=next;player.Load(next.Manifest);player.Select(action);Error=null;last=clock.Elapsed;ShowFrame();previous?.Dispose();
+        sprite.Use(next);
+        player.Load(next.Manifest);
+        player.Select(action);
+        error=null;
+        UpdateTimer();
+        ShowFrame();
     }
-    public void SelectAction(string action){player.Select(action);last=clock.Elapsed;ShowFrame();}
-    public void Pause()=>player.Pause();
-    public void Resume(){last=clock.Elapsed;player.Resume();}
-    public void Restart(){last=clock.Elapsed;player.Restart();ShowFrame();}
-    public void Seek(int index){player.Seek(index);ShowFrame();}
+
+    public void SelectAction(string action){player.Select(action);UpdateTimer();ShowFrame();}
+    public void Pause(){player.Pause();UpdateTimer();}
+    public void Resume(){player.Resume();UpdateTimer();}
+    public void Restart(){player.Restart();UpdateTimer();ShowFrame();}
+    public void Seek(int index){player.Seek(index);UpdateTimer();ShowFrame();}
+
+    void UpdateTimer()
+    {
+        last=clock.Elapsed;
+        timer.Stop();
+        if(!attached||disposed||player.IsPaused||player.Current is not {Frames.Count:>1} action)return;
+        timer.Interval=TimeSpan.FromSeconds(1/Math.Clamp(action.Fps*action.Speed,1,60));
+        timer.Start();
+    }
+
     void ShowFrame()
     {
-        if(assets?.Frames.TryGetValue(player.Action,out var frames)==true&&frames.Count>0)
-        {Source=frames[Math.Min(player.FrameIndex,frames.Count-1)];var spec=player.Current!;RenderTransform=new TransformGroup{Children={new ScaleTransform(assets.Manifest.DefaultScale*spec.Scale,assets.Manifest.DefaultScale*spec.Scale),new TranslateTransform(assets.Manifest.OffsetX+spec.OffsetX,assets.Manifest.OffsetY+spec.OffsetY)}};}
+        sprite.Update(player);
         FrameChanged?.Invoke();
     }
-    public void Dispose(){disposed=true;version++;timer.Stop();Source=null;assets?.Dispose();assets=null;}
+
+    public void Dispose()
+    {
+        disposed=true;
+        version++;
+        timer.Stop();
+        sprite.Dispose();
+    }
 }
