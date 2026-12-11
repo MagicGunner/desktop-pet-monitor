@@ -110,6 +110,18 @@ public sealed class AnimationTests : IDisposable
         p.SetPersistent("Warning");Assert.False(p.Trigger("Interaction"));Assert.Equal("Warning",p.Action);p.SetPersistent("Sleep");Assert.Equal("Idle",p.Action);
         p.Load(new(){Actions=new(){["Idle"]=new(){Frames=["new"]}}});Assert.Equal("new",p.FramePath);Assert.Equal(0,p.FrameIndex);
     }
+    [Fact]
+    public void RenderCadenceLeavesHeadroomWithoutExceedingCap()
+    {
+        var player=new AnimationPlayer();
+        var character=Character();
+        character.Actions["Idle"].Fps=8;
+        player.Load(character);
+        Assert.Equal(TimeSpan.FromMilliseconds(100),player.RenderInterval(30));
+        Assert.Equal(TimeSpan.FromMilliseconds(125),player.RenderInterval(8));
+        player.Select("Warning");
+        Assert.Equal(TimeSpan.FromMilliseconds(250),player.RenderInterval(30));
+    }
     [Fact] public void NaturalSortingHandlesLargeNumbersWithoutOverflow()=>Assert.Equal(new[]{"1.png","2.png","10.png","100000000000000000000.png"},new[]{"10.png","100000000000000000000.png","2.png","1.png"}.Order(NaturalFileComparer.Instance));
     [Fact] public async Task BrokenLibraryEntryDoesNotHideHealthyCharacters()
     {

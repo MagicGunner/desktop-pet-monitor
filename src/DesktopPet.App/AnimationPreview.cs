@@ -71,8 +71,8 @@ public sealed class AnimationPreview : Image, IDisposable
     {
         last=clock.Elapsed;
         timer.Stop();
-        if(!attached||disposed||player.IsPaused||player.Current is not {Frames.Count:>1} action)return;
-        timer.Interval=TimeSpan.FromSeconds(1/Math.Clamp(action.Fps*action.Speed,1,60));
+        if(!attached||disposed||player.IsPaused||player.Current is not {Frames.Count:>1})return;
+        timer.Interval=player.RenderInterval(60);
         timer.Start();
     }
 

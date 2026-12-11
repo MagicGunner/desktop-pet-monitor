@@ -287,11 +287,7 @@ public sealed class PetWindow : Window
     string EffectiveAction()=>continuousState!=PetState.Idle?continuousState.ToString():DateTimeOffset.Now<movingUntil?"Walk":(DateTimeOffset.Now-lastInteraction).TotalSeconds>=vm.Settings.SleepAfterSeconds?"Sleep":manifest.DefaultState;
     void DrawFrame()
     {
-        var rate=player.Current is {Frames.Count:>1} spec
-            ? Math.Clamp(spec.Fps*spec.Speed*vm.Settings.Speed, 4, vm.Settings.Fps<4?4:vm.Settings.Fps)
-            : Math.Min(4,vm.Settings.Fps);
-        rate=Math.Min(rate,vm.Settings.Fps);
-        var interval=TimeSpan.FromSeconds(1/rate);
+        var interval=player.RenderInterval(vm.Settings.Fps);
         if(timer.Interval!=interval)timer.Interval=interval;
         sprite.Update(player);
     }
