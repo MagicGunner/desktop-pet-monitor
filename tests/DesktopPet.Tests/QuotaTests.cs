@@ -1,6 +1,7 @@
 using System.Text.Json;
 using DesktopPet.Core;
 using DesktopPet.Infrastructure;
+using DesktopPet.App;
 using Xunit;
 
 namespace DesktopPet.Tests;
@@ -57,6 +58,7 @@ public sealed class QuotaTests
         Assert.Equal(freshWeek,windows[1]);
         Assert.Equal("0.00:00:50",windows[0].Countdown(Now.AddSeconds(10)));
         Assert.Equal("—",windows[0].Countdown(Now.AddMinutes(2)));
+        Assert.Equal(freshWeek,Assert.Single(QuotaRing.Select(windows,QuotaRingMode.Auto)).Window);
         Assert.Equal(QuotaStatus.Stale,freshWeek.At(Now.AddMinutes(2),TimeSpan.FromMinutes(5)).Status);
         Assert.All(QuotaCache.Merge(windows,[],QuotaStatus.LoginRequired),w=>Assert.Equal(QuotaStatus.Stale,w.Status));
         Assert.Empty(QuotaCache.Merge(windows,[],QuotaStatus.Disabled));
@@ -100,5 +102,42 @@ public sealed class QuotaTests
         Assert.Equal(0,snapshot.Windows.Single(w=>w.WindowId=="3p-weekly").RemainingPercent);
         Assert.Null(snapshot.Windows.Single(w=>w.WindowId=="3p-5h").RemainingPercent);
         Assert.Equal(QuotaStatus.Available,snapshot.QueryStatus);
+    }
+
+    [Fact]
+    public async Task HoverAndManualRequestsJoinOneProviderQueryAndThrottleAfterCompletion()
+    {
+        var directory=Path.Combine(Path.GetTempPath(),"DesktopPetQuota-"+Guid.NewGuid().ToString("N"));
+        try
+        {
+            var store=new SettingsStore(directory);
+            var provider=new WaitingProvider();
+            using var vm=new MonitorViewModel(store,new PetLibrary(store),new SystemMetrics(),new AppSettings{CodexEnabled=true},[provider]);
+            var hover=vm.RefreshAiIfDue();
+            var manual=vm.RefreshAi();
+            Assert.Equal(1,provider.Calls);
+            Assert.False(manual.IsCompleted);
+            Assert.Contains("codex",vm.AiRefreshing);
+            provider.Complete.SetResult(new("codex",Now,"Connected",new Dictionary<string,MetricValue>())
+                {QueryStatus=QuotaStatus.Available,Windows=[Slot(300,60)]});
+            await Task.WhenAll(hover,manual);
+            await vm.RefreshAiIfDue();
+            Assert.Equal(1,provider.Calls);
+            Assert.Empty(vm.AiRefreshing);
+            Assert.Equal(60,Assert.Single(vm.AiSnapshots["codex"].Windows).RemainingPercent);
+        }
+        finally {if(Directory.Exists(directory))Directory.Delete(directory,true);}
+    }
+
+    sealed class WaitingProvider : IAiUsageProvider
+    {
+        public string ProviderId=>"codex";
+        public int Calls {get;private set;}
+        public TaskCompletionSource<AiUsageSnapshot> Complete {get;}=new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Task<AiUsageSnapshot> GetUsageAsync(CancellationToken cancellationToken)
+        {
+            Calls++;
+            return Complete.Task.WaitAsync(cancellationToken);
+        }
     }
 }

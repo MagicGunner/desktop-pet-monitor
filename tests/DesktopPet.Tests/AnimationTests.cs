@@ -68,7 +68,7 @@ public sealed class AnimationTests : IDisposable
         var source=Path.Combine(root,"input");
         var manifest=Path.Combine(source,"pet.json");
         const string legacy="""
-        {"name":"Legacy PNG","canvasSize":{"width":512,"height":384},"anchor":[0.5,1],
+        {"name":"Legacy PNG","canvasSize":[512,384],"anchor":"bottom_center",
          "defaultScale":0.8,"defaultFps":11,"offset":{"x":-4,"y":9},
          "states":{"idle":{"frames":3,"fps":18,"loop":false,"offsetX":6},"working":{"frames":1}}}
         """;

@@ -30,7 +30,41 @@ public sealed partial class SettingsWindow : Window
  Check(panel,L("后台定期查询 AI","Poll AI in background"),s.RefreshAiInBackground,v=>s.RefreshAiInBackground=v);
  return ColumnsWithLimit(2,Card(appearance),Card(interaction),Card(panel),Card(performance),Card(startup));}
  void Startup(bool enabled){try{StartupService.Set(enabled);message.Text=L("开机启动已更新","Startup updated");}catch(Exception e){message.Text=e.Message;}}
- Control Rules(){var general=Section(L("联动与提醒","Rules & notifications"));Check(general,L("启用联动","Enable rules"),vm.Settings.RulesEnabled,v=>vm.Settings.RulesEnabled=v);Check(general,L("启用提示","Notifications"),vm.Settings.Notifications,v=>vm.Settings.Notifications=v);Check(general,L("提醒音","Sound"),vm.Settings.Sound,v=>vm.Settings.Sound=v);Number(general,L("安静开始小时","Quiet start hour"),vm.Settings.QuietStart,0,23,v=>vm.Settings.QuietStart=(int)v);Number(general,L("安静结束小时","Quiet end hour"),vm.Settings.QuietEnd,0,23,v=>vm.Settings.QuietEnd=(int)v);var cards=new List<Control>{Card(general)};foreach(var r in vm.Settings.Rules){var p=Section(r.Metric+" → "+r.State);Check(p,L("启用","Enabled"),r.Enabled,v=>r.Enabled=v);Number(p,L("阈值","Threshold"),r.Threshold,0,100,v=>r.Threshold=v);Number(p,L("持续秒数","Duration seconds"),r.DurationSeconds,0,3600,v=>r.DurationSeconds=(int)v);Number(p,L("优先级","Priority"),r.Priority,0,100,v=>r.Priority=(int)v);cards.Add(Card(p));}return ColumnsWithLimit(2,cards.ToArray());}
+ Control Rules()
+ {
+     var general=Section(L("联动与提醒","Rules & notifications"));
+     Check(general,L("启用联动","Enable rules"),vm.Settings.RulesEnabled,v=>vm.Settings.RulesEnabled=v);
+     Check(general,L("启用提示","Notifications"),vm.Settings.Notifications,v=>vm.Settings.Notifications=v);
+     Check(general,L("提醒音","Sound"),vm.Settings.Sound,v=>vm.Settings.Sound=v);
+     Number(general,L("安静开始小时","Quiet start hour"),vm.Settings.QuietStart,0,23,v=>vm.Settings.QuietStart=(int)v);
+     Number(general,L("安静结束小时","Quiet end hour"),vm.Settings.QuietEnd,0,23,v=>vm.Settings.QuietEnd=(int)v);
+     general.Children.Add(Button(L("添加内存用量规则","Add memory rule"),()=>{
+         vm.Settings.Rules.Add(new(){Metric="memory",Threshold=85,State=DesktopPet.Core.PetState.Warning});
+         ShowPage("Rules");
+     }));
+     var cards=new List<Control>{Card(general)};
+     foreach(var rule in vm.Settings.Rules)
+     {
+         var p=Section(L("监控规则","Monitoring rule"));
+         var metric=new ComboBox{ItemsSource=vm.MetricIds.Append(rule.Metric).Distinct().ToArray(),SelectedItem=rule.Metric};
+         metric.SelectionChanged+=(_,_)=>{if(metric.SelectedItem is string selected)rule.Metric=selected;};
+         p.Children.Add(metric);
+         var state=new ComboBox{ItemsSource=Enum.GetValues<DesktopPet.Core.PetState>(),SelectedItem=rule.State};
+         state.SelectionChanged+=(_,_)=>{if(state.SelectedItem is DesktopPet.Core.PetState selected)rule.State=selected;};
+         p.Children.Add(state);
+         Check(p,L("启用","Enabled"),rule.Enabled,v=>rule.Enabled=v);
+         Check(p,L("低于阈值时触发","Trigger below threshold"),rule.Below,v=>rule.Below=v);
+         Number(p,L("阈值","Threshold"),rule.Threshold,0,100,v=>rule.Threshold=v);
+         Number(p,L("持续秒数","Duration seconds"),rule.DurationSeconds,0,3600,v=>rule.DurationSeconds=(int)v);
+         Number(p,L("优先级","Priority"),rule.Priority,0,100,v=>rule.Priority=(int)v);
+         p.Children.Add(Button(L("移除规则","Remove rule"),()=>{
+             vm.RemoveRule(rule);
+             ShowPage("Rules");
+         }));
+         cards.Add(Card(p));
+     }
+     return ColumnsWithLimit(2,cards.ToArray());
+ }
  Control About(){var p=Section("DesktopPet Monitor");p.Children.Add(Text(typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3)??"Development"));p.Children.Add(Text(".NET 10 · Avalonia · MIT"));p.Children.Add(Text(L("监控数据在本机处理，用户资源独立保存。","Monitoring stays local; custom resources are stored separately.")));p.Children.Add(Text(L("从 GitHub Releases 手动下载更新。应用未签名，macOS 桌面专属行为待验证。","Download updates from GitHub Releases. The application is unsigned; macOS desktop-specific behavior awaits verification.")));CopyPath(p,vm.Store.Root);p.Children.Add(Button(L("查看更新","Check releases"),()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/MagicGunner/desktop-pet-monitor/releases"){UseShellExecute=true})));return p;}
 }
 

@@ -26,7 +26,24 @@ public sealed class PetApplication : Application
             desktop.ShutdownMode=ShutdownMode.OnExplicitShutdown;
             desktop.MainWindow=host.Services.GetRequiredService<PetWindow>();
             if(desktop.Args?.Contains("--smoke-ui")==true)
-                desktop.MainWindow.Opened+=(_,_)=>Avalonia.Threading.DispatcherTimer.RunOnce(()=>desktop.Shutdown(((PetWindow)desktop.MainWindow).HasLoadedPet?0:2),TimeSpan.FromSeconds(3));
+            {
+                var window=(PetWindow)desktop.MainWindow;
+                var capture=desktop.Args.FirstOrDefault(a=>a.StartsWith("--dashboard-capture=",StringComparison.Ordinal))?
+                    .Split('=',2)[1];
+                window.Opened+=(_,_)=>Avalonia.Threading.DispatcherTimer.RunOnce(async ()=>{
+                    try
+                    {
+                        if(!window.HasLoadedPet)throw new InvalidOperationException("PNG did not load");
+                        await window.VerifyDashboardAsync(capture);
+                        desktop.Shutdown(0);
+                    }
+                    catch(Exception e)
+                    {
+                        host.Services.GetRequiredService<SettingsStore>().Log("UI smoke: "+e.Message);
+                        desktop.Shutdown(2);
+                    }
+                },TimeSpan.FromSeconds(3));
+            }
             else if(desktop.Args?.Contains("--settings")==true)
                 desktop.MainWindow.Opened+=(_,_)=>Avalonia.Threading.DispatcherTimer.RunOnce(()=>((PetWindow)desktop.MainWindow).OpenSettings(),TimeSpan.FromMilliseconds(100));
             if(Environment.GetEnvironmentVariable("DESKTOPPET_PERFORMANCE_CSV") is {Length:>0} performanceFile)

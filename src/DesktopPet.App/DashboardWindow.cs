@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using DesktopPet.Core;
 
@@ -97,7 +98,7 @@ public sealed class DashboardWindow : Window, IDisposable
         // Cached metrics are available before the window is shown or a query starts.
         Paint(force: true);
         Reposition(pet, opening: true);
-        Show();
+        Show(pet);
         Reposition(pet);
         _ = vm.RefreshAiIfDue();
     }
@@ -116,14 +117,19 @@ public sealed class DashboardWindow : Window, IDisposable
         MaxHeight = Math.Min(640, area.Height / scale);
         surface.Measure(new Size(Width, MaxHeight));
         var size = PixelSize.FromSize(new Size(Width, Math.Min(surface.DesiredSize.Height, MaxHeight)), scale);
-        var left = box.X - size.Width;
-        var right = box.Right;
-        var x = vm.Settings.PanelLeft
-            ? left >= area.X || right + size.Width > area.Right ? left : right
-            : right + size.Width <= area.Right || left < area.X ? right : left;
-        Position = new PixelPoint(
-            Math.Clamp(x, area.X, Math.Max(area.X, area.Right - size.Width)),
-            Math.Clamp(box.Y, area.Y, Math.Max(area.Y, area.Bottom - size.Height)));
+        Position=Place(box,area,size,vm.Settings.PanelLeft);
+    }
+
+    public static PixelPoint Place(PixelRect pet,PixelRect area,PixelSize panel,bool preferLeft)
+    {
+        var left = pet.X - panel.Width;
+        var right = pet.Right;
+        var x = preferLeft
+            ? left >= area.X || right + panel.Width > area.Right ? left : right
+            : right + panel.Width <= area.Right || left < area.X ? right : left;
+        return new PixelPoint(
+            Math.Clamp(x, area.X, Math.Max(area.X, area.Right - panel.Width)),
+            Math.Clamp(pet.Y, area.Y, Math.Max(area.Y, area.Bottom - panel.Height)));
     }
 
     void OnUpdated()
@@ -137,6 +143,14 @@ public sealed class DashboardWindow : Window, IDisposable
         var now = DateTimeOffset.Now;
         updated.Text = lastUpdate == default ? "等待采样 / Waiting for samples" : $"更新 / Updated  {lastUpdate:HH:mm:ss}";
         foreach (var widget in widgets) widget.Update(now, force);
+    }
+
+    internal void Capture(string path)
+    {
+        var dpi=96*RenderScaling;
+        using var bitmap=new RenderTargetBitmap(PixelSize.FromSize(surface.Bounds.Size,RenderScaling),new Vector(dpi,dpi));
+        bitmap.Render(surface);
+        bitmap.Save(path,PngBitmapEncoderOptions.Default);
     }
 
     public void Dispose()

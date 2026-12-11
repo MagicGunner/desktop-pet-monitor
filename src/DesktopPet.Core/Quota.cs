@@ -29,8 +29,8 @@ public static class QuotaRing
     public static IReadOnlyList<QuotaArc> Select(IReadOnlyList<QuotaWindow> windows, QuotaRingMode mode)
     {
         if (windows.Count == 0) return [];
-        var shortWindow = windows.FirstOrDefault(w => w.DurationMinutes == 300 && w.HasValue);
-        var week = windows.FirstOrDefault(w => w.DurationMinutes == 10080 && w.HasValue);
+        var shortWindow = windows.FirstOrDefault(w => w.DurationMinutes == 300 && w.HasValue && w.Status == QuotaStatus.Available);
+        var week = windows.FirstOrDefault(w => w.DurationMinutes == 10080 && w.HasValue && w.Status == QuotaStatus.Available);
         if (mode != QuotaRingMode.FullRing && shortWindow is not null && week is not null)
             return [new(shortWindow, -90, 120), new(week, 30, 240)];
         var main = windows.FirstOrDefault(w => w.HasValue && w.Status == QuotaStatus.Available)
@@ -56,8 +56,9 @@ public static class QuotaCache
             else
                 result.Add(window);
         }
-        if (status != QuotaStatus.Available || incoming.Any(w => !w.HasValue))
-            result.AddRange(cached.Values.Select(w => w with { Status = QuotaStatus.Stale }));
+        var returnedGroups = incoming.Select(w => w.GroupId).ToHashSet();
+        result.AddRange(cached.Values.Where(w => status != QuotaStatus.Available || returnedGroups.Contains(w.GroupId))
+            .Select(w => w with { Status = QuotaStatus.Stale }));
         return result;
     }
 }

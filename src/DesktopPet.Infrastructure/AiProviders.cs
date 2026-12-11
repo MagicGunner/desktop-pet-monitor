@@ -10,12 +10,13 @@ public sealed class CodexUsageProvider(Func<string> executable) : IAiUsageProvid
     {
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(cancellationToken); timeout.CancelAfter(TimeSpan.FromSeconds(15));
         Process? p=null;
+        Task? errorDrain=null;
         try
         {
             var si=new ProcessStartInfo(executable()){UseShellExecute=false,CreateNoWindow=true,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true};si.ArgumentList.Add("app-server");
             p=Process.Start(si)??throw new IOException("Start failed");
             // Drain stderr without retaining credentials or server diagnostics.
-            var drain=DrainError(p, timeout.Token);
+            errorDrain=DrainError(p, timeout.Token);
             await Send(new {id=1,method="initialize",@params=new {clientInfo=new {name="desktop_pet_monitor",version="0.1.0"}}});
             await Read(1);
             await Send(new {method="initialized",@params=new {}});
@@ -47,7 +48,11 @@ public sealed class CodexUsageProvider(Func<string> executable) : IAiUsageProvid
             timeout.Cancel();
             if(p is not null)
             {
-                try { await ProcessRunner.StopAsync(p); }
+                try
+                {
+                    await ProcessRunner.StopAsync(p);
+                    if(errorDrain is not null)await errorDrain;
+                }
                 finally { p.Dispose(); }
             }
         }

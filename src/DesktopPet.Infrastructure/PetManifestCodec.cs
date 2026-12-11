@@ -67,7 +67,7 @@ public static class PetManifestCodec
         }
         if(Property(root,"anchor") is {} anchor)
         {
-            var pair=anchor.ValueKind==JsonValueKind.String?anchor.GetString()?.ToLowerInvariant() switch
+            var pair=anchor.ValueKind==JsonValueKind.String?anchor.GetString()?.Trim().Replace('_','-').ToLowerInvariant() switch
             {
                 "center"=>(.5,.5),
                 "bottom" or "bottom-center" or "bottomcenter"=>(.5,1d),

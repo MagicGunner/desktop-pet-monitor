@@ -129,6 +129,7 @@ public sealed class RuleEngine
     private readonly Dictionary<RuleConfig,DateTimeOffset> since = [];
     private readonly HashSet<RuleConfig> notified = [];
     public void Reset(){since.Clear();notified.Clear();}
+    public void Remove(RuleConfig rule){since.Remove(rule);notified.Remove(rule);}
     public (PetState State, bool Notify) Evaluate(IEnumerable<RuleConfig> rules, IReadOnlyDictionary<string,MetricValue> metrics, DateTimeOffset now)
     {
         RuleConfig? winner=null;

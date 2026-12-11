@@ -19,6 +19,7 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     readonly CancellationTokenSource stop=new();
     readonly RuleEngine rules=new();
     readonly Dictionary<string, DateTimeOffset> lastAttempt = new();
+    readonly Dictionary<string, Task> currentQueries = new();
     public event Action? Updated;
     public event Action<PetState,bool>? StateChanged;
     public string AiStatus {get;private set;}="未配置 / Not configured";
@@ -73,14 +74,34 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     async Task RefreshProviders(bool force)
     {
         if (stop.IsCancellationRequested) return;
-        await Task.WhenAll(providers.Select(provider => RefreshProvider(provider, force)));
+        await Task.WhenAll(providers.Select(provider => GetQuery(provider, force)));
+    }
+
+    Task GetQuery(IAiUsageProvider provider,bool force)
+    {
+        var id=provider.ProviderId;
+        if(currentQueries.TryGetValue(id,out var running))return running;
+        var completion=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        currentQueries.Add(id,completion.Task);
+        _=RunAsync();
+        return completion.Task;
+
+        async Task RunAsync()
+        {
+            try
+            {
+                await RefreshProvider(provider,force);
+                completion.TrySetResult();
+            }
+            catch(Exception e) { completion.TrySetException(e); }
+            finally { currentQueries.Remove(id); }
+        }
     }
 
     async Task RefreshProvider(IAiUsageProvider provider, bool force)
     {
         var id = provider.ProviderId;
         // This entry point runs on the UI thread; claiming the slot precedes any await.
-        if (AiRefreshing.Contains(id)) return;
         if (!IsProviderEnabled(id))
         {
             if (AiSnapshots.Remove(id))
@@ -170,6 +191,23 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
         return false;
     }
 
-    public void Save(){Store.Save(Settings);OnPropertyChanged(nameof(Settings));Updated?.Invoke();}
+    public void RemoveRule(RuleConfig rule)
+    {
+        Settings.Rules.Remove(rule);
+        rules.Remove(rule);
+    }
+    public void Save()
+    {
+        Store.Save(Settings);
+        foreach(var provider in providers.Where(p=>!IsProviderEnabled(p.ProviderId)))
+        {
+            var id=provider.ProviderId;
+            AiSnapshots.Remove(id);
+            lastAttempt.Remove(id);
+            ReplaceMetrics(id,new Dictionary<string,MetricValue>(),"未配置 / Not configured");
+        }
+        OnPropertyChanged(nameof(Settings));
+        Updated?.Invoke();
+    }
     public void Dispose(){stop.Cancel();}
 }

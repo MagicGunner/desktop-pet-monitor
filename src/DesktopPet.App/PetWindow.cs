@@ -19,7 +19,9 @@ public sealed class PetWindow : Window
     bool pointerOnPet;
     bool pointerOnDashboard;
     bool opened;
-    bool interactive => vm.Settings.PanelVisible && vm.Settings.PanelOnHover;
+    bool moveRequested;
+    bool verifyingDashboard;
+    bool HoverEnabled => vm.Settings.PanelVisible && vm.Settings.PanelOnHover;
 
     readonly PetSprite sprite;
     readonly DispatcherTimer timer=new();
@@ -44,13 +46,13 @@ public sealed class PetWindow : Window
         Content=pet;
         dashboard=new DashboardWindow(vm, OpenSettings, TogglePin);
         sprite.Changed+=()=>{if(sprite.Error is {} error)dashboard.SetStatus(error);};
-        dashboard.PointerEntered+=(_,_)=>{pointerOnDashboard=true;hideDashboard.Stop();};
-        dashboard.PointerExited+=(_,_)=>{pointerOnDashboard=false;ScheduleHide();};
-        PointerEntered+=(_,_)=>{pointerOnPet=true;hideDashboard.Stop();ShowDashboard();};
-        PointerExited+=(_,_)=>{pointerOnPet=false;ScheduleHide();};
+        dashboard.PointerEntered+=(_,_)=>{if(!verifyingDashboard)OnDashboardPointer(true);};
+        dashboard.PointerExited+=(_,_)=>{if(!verifyingDashboard)OnDashboardPointer(false);};
+        pet.PointerEntered+=(_,_)=>{if(!verifyingDashboard)OnPetPointer(true);};
+        pet.PointerExited+=(_,_)=>{if(!verifyingDashboard)OnPetPointer(false);};
         hideDashboard.Tick+=(_,_)=>{
             hideDashboard.Stop();
-            if(!pointerOnPet&&!pointerOnDashboard&&interactive&&!vm.Settings.PanelPinned)
+            if(!pointerOnPet&&!pointerOnDashboard&&HoverEnabled&&!vm.Settings.PanelPinned)
                 dashboard.Hide();
         };
         PropertyChanged+=(_,e)=>{
@@ -70,11 +72,40 @@ public sealed class PetWindow : Window
         };
         ScalingChanged+=(_,_)=>dashboard.Reposition(this);
 
-        pet.PointerPressed+=(_,e)=>{lastInteraction=DateTimeOffset.Now;if(e.GetCurrentPoint(pet).Properties.IsRightButtonPressed){OpenSettings();return;}SetState(PetState.Interaction);if(!vm.Settings.Locked&&e.GetCurrentPoint(pet).Properties.IsLeftButtonPressed)BeginMoveDrag(e);};
+        pet.PointerPressed+=(_,e)=>{
+            lastInteraction=DateTimeOffset.Now;
+            var buttons=e.GetCurrentPoint(pet).Properties;
+            if(buttons.IsRightButtonPressed){OpenSettings();return;}
+            SetState(PetState.Interaction);
+            if(!vm.Settings.Locked&&buttons.IsLeftButtonPressed)
+            {
+                moveRequested=true;
+                savePosition.Stop();
+                savePosition.Start();
+                BeginMoveDrag(e);
+            }
+        };
         pet.PointerMoved+=(_,_)=>lastInteraction=DateTimeOffset.Now;
         var context=new ContextMenu();context.Items.Add(new MenuItem{Header="设置 / Settings",Command=new CommunityToolkit.Mvvm.Input.RelayCommand(OpenSettings)});ContextMenu=context;
-        PositionChanged+=(_,_)=>{lastInteraction=DateTimeOffset.Now;movingUntil=lastInteraction.AddMilliseconds(500);savePosition.Stop();savePosition.Start();dashboard.Reposition(this);};
-        savePosition.Tick+=(_,_)=>{savePosition.Stop();ClampPosition();vm.Settings.X=Position.X;vm.Settings.Y=Position.Y;vm.Save();};
+        PositionChanged+=(_,_)=>{
+            dashboard.Reposition(this);
+            if(verifyingDashboard)return;
+            if(moveRequested)
+            {
+                lastInteraction=DateTimeOffset.Now;
+                movingUntil=lastInteraction.AddMilliseconds(500);
+            }
+            savePosition.Stop();
+            savePosition.Start();
+        };
+        savePosition.Tick+=(_,_)=>{
+            savePosition.Stop();
+            moveRequested=false;
+            ClampPosition();
+            vm.Settings.X=Position.X;
+            vm.Settings.Y=Position.Y;
+            vm.Save();
+        };
         timer.Tick+=(_,_)=>Animate();timer.Interval=TimeSpan.FromSeconds(1d/vm.Settings.Fps);
         vm.StateChanged+=(s,notify)=>{SetState(s);if(notify)Notify(s);};
         vm.PetEditor.ActivePetChanged+=ReloadPet;
@@ -102,7 +133,7 @@ public sealed class PetWindow : Window
         Width=manifest.Width*canvasScale*vm.Settings.Scale;
         Height=manifest.Height*canvasScale*vm.Settings.Scale;
         timer.Interval=TimeSpan.FromSeconds(1d/vm.Settings.Fps);
-        PlatformWindow.SetClickThrough(this,vm.Settings.ClickThrough&&!interactive);
+        PlatformWindow.SetClickThrough(this,vm.Settings.ClickThrough&&!HoverEnabled);
         dashboard.Topmost=Topmost;
         dashboard.Configure();
         ClampPosition();
@@ -127,17 +158,100 @@ public sealed class PetWindow : Window
     void ShowDashboard()
     {
         if(!opened||!IsVisible||!vm.Settings.PanelVisible||
-           (interactive&&!pointerOnPet&&!pointerOnDashboard&&!vm.Settings.PanelPinned))return;
+           (HoverEnabled&&!pointerOnPet&&!pointerOnDashboard&&!vm.Settings.PanelPinned))return;
         hideDashboard.Stop();
         if(!dashboard.IsVisible)dashboard.Reveal(this);
     }
 
     void ScheduleHide()
     {
-        if(!dashboard.IsVisible||!interactive||vm.Settings.PanelPinned||pointerOnPet||pointerOnDashboard)return;
+        if(!dashboard.IsVisible||!HoverEnabled||vm.Settings.PanelPinned||pointerOnPet||pointerOnDashboard)return;
         hideDashboard.Stop();
         hideDashboard.Interval=TimeSpan.FromMilliseconds(vm.Settings.PanelHideMilliseconds);
         hideDashboard.Start();
+    }
+
+    void OnPetPointer(bool entered)
+    {
+        pointerOnPet=entered;
+        if(entered)
+        {
+            hideDashboard.Stop();
+            ShowDashboard();
+        }
+        else ScheduleHide();
+    }
+
+    void OnDashboardPointer(bool entered)
+    {
+        pointerOnDashboard=entered;
+        if(entered)hideDashboard.Stop();
+        else ScheduleHide();
+    }
+
+    internal async Task VerifyDashboardAsync(string? capturePath)
+    {
+        var s=vm.Settings;
+        var preferences=(s.PanelVisible,s.PanelOnHover,s.PanelPinned,s.PanelHideMilliseconds,s.RefreshAiInBackground);
+        var initialPosition=Position;
+        verifyingDashboard=true;
+        try
+        {
+            s.PanelVisible=s.PanelOnHover=true;
+            s.PanelPinned=false;
+            s.PanelHideMilliseconds=350;
+            s.RefreshAiInBackground=false;
+            dashboard.Hide();
+            pointerOnPet=pointerOnDashboard=false;
+            Apply();
+            Check(!dashboard.IsVisible,"Dashboard must start hidden");
+            var petSize=ClientSize;
+            var petPosition=Position;
+            OnPetPointer(true);
+            await Task.Delay(120);
+            Check(dashboard.IsVisible&&ClientSize==petSize&&Position==petPosition,"Hover must open beside an unchanged pet");
+            OnPetPointer(false);
+            OnDashboardPointer(true);
+            await Task.Delay(500);
+            Check(dashboard.IsVisible,"Moving into the dashboard must cancel hiding");
+            var panelPosition=dashboard.Position;
+            var screen=Screens.ScreenFromPoint(petPosition);
+            if(screen is not null)
+            {
+                var signedStep=petPosition.Y+36+Bounds.Height*screen.Scaling<screen.WorkingArea.Bottom?36:-36;
+                Position=new PixelPoint(petPosition.X,petPosition.Y+signedStep);
+                await Task.Delay(120);
+                Check(dashboard.Position!=panelPosition,"Dashboard must follow pet position");
+                Position=petPosition;
+            }
+            s.PanelPinned=true;
+            OnDashboardPointer(false);
+            await Task.Delay(500);
+            Check(dashboard.IsVisible,"Pinned dashboard must stay visible");
+            s.PanelPinned=false;
+            ScheduleHide();
+            Check(dashboard.IsVisible,"Hide must wait for the configured grace period");
+            await Task.Delay(500);
+            Check(!dashboard.IsVisible&&ClientSize==petSize,"Leaving both windows must hide only the dashboard");
+            if(capturePath is not null)
+            {
+                OnPetPointer(true);
+                await vm.RefreshAi();
+                await Task.Delay(1000);
+                dashboard.Capture(capturePath);
+            }
+        }
+        finally
+        {
+            dashboard.Hide();
+            Position=initialPosition;
+            (s.PanelVisible,s.PanelOnHover,s.PanelPinned,s.PanelHideMilliseconds,s.RefreshAiInBackground)=preferences;
+            verifyingDashboard=false;
+        }
+        static void Check(bool condition,string message)
+        {
+            if(!condition)throw new InvalidOperationException(message);
+        }
     }
 
     public async void ReloadPet()
