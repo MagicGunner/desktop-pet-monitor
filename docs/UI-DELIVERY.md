@@ -135,3 +135,9 @@ No blocking UI defects remain. Optional Core enhancements for Codex if desired i
    dotnet test DesktopPetMonitor.sln -c Release --no-build
    ```
 4. Optionally review screenshots in `artifacts/ui-screenshots/` (or re-capture with real local pet/CLI data in an isolated `DESKTOPPET_DATA_DIR`) before packaging a release.
+
+## 6. Independent integration acceptance
+
+Codex inspected the 11 changed files and cherry-picked `6ba37fe` as `187e19e`. The Settings conflict retained the Codex rule editor and the Antigravity layout. The integrated build retains all four UI tests. Follow-up review fixed visibility-aware ring timers, cache bounds and reuse when the quota window changes. Windows passed 50 automated tests and the native dashboard smoke after the small-display following test was corrected.
+
+The integrated app exercised all six settings pages, both themes and languages, two window sizes at 150% DPI, widget preset persistence, character switching and the legacy PNG pack locally. [Independent acceptance and screenshots](ACCEPTANCE.md).

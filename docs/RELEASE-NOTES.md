@@ -1,16 +1,12 @@
-# DesktopPet Monitor v0.2.0
+# DesktopPet Monitor v0.3.0
 
-Import transparent PNG sequences from Gemini directly, preview immediately, and use them as a desktop character without rebuilding the application.
+Move the pointer over the pet to open a compact monitoring dashboard. Move away to hide it or pin it from the toolbar. The transparent companion stays in place while the dashboard shows or hides.
 
-- Character folders, action folders, multiple PNG files and ZIP packs; independent user-library copies and multiple characters.
-- Add, replace, delete and reorder actions/frames; versioned compatible pet.json with per-action FPS, loop, speed, scale, offsets and priority.
-- Shared nonblocking animation player, pause/resume/restart/single-frame inspection, fallback actions and persistent character selection.
-- Natural frame sorting, alpha preservation, mixed-size fitting and damaged-frame isolation; bounded decoding including narrow/tall images.
-- Refreshed dark/light settings, English or bilingual Chinese/English, responsive cards, character studio, live widget editor and clear AI connection states.
-- Real CPU/memory/network data and official Codex/Antigravity quota windows; missing data is never invented as zero.
+- Codex and Antigravity quota rings display 5-hour and weekly windows as 120° and 240° segments. A single available window uses the full ring. Each model group has its own readout and reset countdown.
+- Redesigned dashboard, Settings, Widgets, and PNG studio with light and dark themes, English and bilingual labels, and responsive layouts.
+- Shared PNG animation frames are decoded on demand. Older character packs with `states` and `canvasSize` can be imported directly. User character files are kept independently of app updates.
+- Settings preserves the configurable widget presets, rule editing, import and hot replacement workflows.
 
-Validated on Windows with 33 automated tests, native import/hot-replacement/restart checks and actual UI screenshots. Windows x64 and macOS ARM64 self-contained packages are built and tested on native GitHub runners. macOS-specific manual desktop behavior remains pending verification under the agreed Windows-priority acceptance policy.
+Windows x64 and macOS ARM64 packages are self-contained. Both are unsigned and the macOS package is not notarized. macOS-specific desktop behavior remains pending manual verification.
 
-Unsigned Windows/macOS packages; no Apple notarization. GPU/temperature remain explicitly unavailable where unsupported. External AI task lifecycle subscriptions and GIF/WebP animation are not implemented. User images, credentials, quota snapshots and local settings are not bundled.
-
-See docs/PNG-CHARACTERS.md and docs/ACCEPTANCE.md for instructions, evidence and limits.
+Windows verification included 50 automated tests, native dashboard checks, all settings pages, real official CLI reads, legacy ZIP migration, character-switching and preview cycles, and a 30-minute background run. See `docs/ACCEPTANCE.md` for results and scope.

@@ -3,16 +3,12 @@
 A configurable .NET 10 / Avalonia desktop companion for Windows and macOS.
 透明桌宠、本机性能监控、可配置面板与可扩展 AI 额度 Provider。
 
-**v0.2.0 — PNG animation studio, Windows priority.** macOS-specific desktop behavior remains pending verification.
-See [acceptance](docs/ACCEPTANCE.md).
+**v0.3.0** opens with a transparent pet and shows the monitor dashboard on hover.
+See the [independent acceptance report](docs/ACCEPTANCE.md).
 
-The v0.3.0 candidate adds a pet-only default, a hover dashboard and AI quota rings.
-See the [candidate delivery record](docs/V0.3-DELIVERY.md) for verification and release status.
-
-![Desktop companion](docs/screenshots/v0.2/main-pet.png)
-![Settings](docs/screenshots/v0.2/settings-dark.png)
-![Animation studio](docs/screenshots/v0.2/animation-studio.png)
-![Widget editor](docs/screenshots/v0.2/widgets.png)
+![Hover dashboard with demo quotas](docs/screenshots/v0.3/final/dashboard-segments-dark.png)
+![PNG animation studio](docs/screenshots/v0.3/final/settings-pets-dark.png)
+![Widget editor](docs/screenshots/v0.3/final/settings-widgets-dark.png)
 
 ## Downloads / 下载
 
