@@ -87,6 +87,7 @@ public sealed class DashboardWindow : Window, IDisposable
         Reposition(pet, opening: true);
         Show();
         Reposition(pet);
+        _ = vm.RefreshAiIfDue();
     }
 
     public void Reposition(Window pet, bool opening = false)

@@ -29,7 +29,7 @@ public sealed class PetManifest
     public double OffsetY { get; set; }
     public Dictionary<string, AnimationSpec> Actions { get; set; } = [];
 }
-public enum WidgetKind { Value, Percent, Progress, Sparkline, Countdown, Status }
+public enum WidgetKind { Value, Percent, Progress, Sparkline, Countdown, Status, QuotaRing }
 public sealed class WidgetConfig
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -43,6 +43,14 @@ public sealed class WidgetConfig
     public string Color { get; set; } = "#7BD3CF";
     public string Format { get; set; } = "0.0";
     public int RefreshSeconds { get; set; } = 1;
+    public QuotaRingMode RingMode { get; set; }
+    public bool ShowRemainingPercent { get; set; } = true;
+    public bool ShowResetCountdown { get; set; } = true;
+    public bool ShowProviderName { get; set; } = true;
+    public bool ShowModelGroup { get; set; } = true;
+    public double GaugeSize { get; set; } = 132;
+    public double GaugeThickness { get; set; } = 9;
+    public double WarningThreshold { get; set; } = 10;
     public override string ToString() => $"{Name} · {Metric} · {Kind}";
 }
 public sealed class RuleConfig
@@ -80,6 +88,7 @@ public sealed class AppSettings
     public string Language { get; set; } = "zh";
     public int SampleSeconds { get; set; } = 1;
     public int AiSeconds { get; set; } = 60;
+    public bool RefreshAiInBackground { get; set; } = true;
     public string CodexPath { get; set; } = "codex";
     public bool CodexEnabled { get; set; }
     public bool AntigravityEnabled { get; set; }
@@ -95,7 +104,11 @@ public sealed class AppSettings
     public static List<WidgetConfig> Defaults() => [new(), new() {Metric="memory",Name="Memory",Kind=WidgetKind.Progress},new(){Metric="clock",Name="Time",Kind=WidgetKind.Status}];
 }
 public sealed record MetricValue(double? Value, string Unit = "", string? Status = null, DateTimeOffset? ResetAt = null);
-public sealed record AiUsageSnapshot(string ProviderId, DateTimeOffset UpdatedAt, string Status, IReadOnlyDictionary<string,MetricValue> Metrics);
+public sealed record AiUsageSnapshot(string ProviderId, DateTimeOffset UpdatedAt, string Status, IReadOnlyDictionary<string,MetricValue> Metrics)
+{
+    public IReadOnlyList<QuotaWindow> Windows { get; init; } = [];
+    public QuotaStatus QueryStatus { get; init; } = QuotaStatus.NotFetched;
+}
 public interface IAiUsageProvider
 {
     string ProviderId { get; }
