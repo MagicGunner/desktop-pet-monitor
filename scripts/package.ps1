@@ -34,10 +34,10 @@ if($Rid.StartsWith('osx')){
     try{$env:DESKTOPPET_DATA_DIR=Join-Path $root "artifacts/smoke/$Rid"; & "$bundle/MacOS/DesktopPet.App" --smoke-ui; if($LASTEXITCODE -ne 0){throw 'macOS GUI startup smoke test failed'}}finally{$env:DESKTOPPET_DATA_DIR=$oldDataDirectory}
     ditto -c -k --sequesterRsrc --keepParent "$root/artifacts/DesktopPetMonitor.app" "$root/artifacts/DesktopPetMonitor-$Version-macos-arm64.zip"
 }else{
-    & "$out/DesktopPet.App.exe" --self-test
-    if($LASTEXITCODE -ne 0){throw 'Windows executable smoke test failed'}
+    $probe=Start-Process -FilePath "$out/DesktopPet.App.exe" -ArgumentList '--self-test' -WindowStyle Hidden -Wait -PassThru
+    if($probe.ExitCode -ne 0){throw 'Windows executable smoke test failed'}
     $oldDataDirectory=$env:DESKTOPPET_DATA_DIR
-    try{$env:DESKTOPPET_DATA_DIR=Join-Path $root "artifacts/smoke/$Rid"; & "$out/DesktopPet.App.exe" --smoke-ui; if($LASTEXITCODE -ne 0){throw 'Windows GUI startup smoke test failed'}}finally{$env:DESKTOPPET_DATA_DIR=$oldDataDirectory}
+    try{$env:DESKTOPPET_DATA_DIR=Join-Path $root "artifacts/smoke/$Rid"; $probe=Start-Process -FilePath "$out/DesktopPet.App.exe" -ArgumentList '--smoke-ui' -WindowStyle Hidden -Wait -PassThru; if($probe.ExitCode -ne 0){throw 'Windows GUI startup smoke test failed'}}finally{$env:DESKTOPPET_DATA_DIR=$oldDataDirectory}
     Compress-Archive "$out/*" "$root/artifacts/DesktopPetMonitor-$Version-win-x64.zip" -Force
 }
 $suffix=if($Rid -eq 'osx-arm64'){'macos-arm64'}else{$Rid}

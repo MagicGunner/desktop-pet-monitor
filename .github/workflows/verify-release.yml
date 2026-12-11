@@ -34,8 +34,9 @@ jobs:
         run: |
           $zip=Get-ChildItem verified/*-win-x64.zip | Select-Object -First 1
           Expand-Archive $zip.FullName verified/windows
-          & ./verified/windows/DesktopPet.App.exe --self-test
-          if($LASTEXITCODE -ne 0){throw 'Downloaded executable self-test failed'}
+          $exe=(Resolve-Path ./verified/windows/DesktopPet.App.exe).Path
+          $probe=Start-Process -FilePath $exe -ArgumentList '--self-test' -WindowStyle Hidden -Wait -PassThru
+          if($probe.ExitCode -ne 0){throw 'Downloaded executable self-test failed'}
           $env:DESKTOPPET_DATA_DIR=Join-Path $env:RUNNER_TEMP 'desktop-pet-release-verification'
-          & ./verified/windows/DesktopPet.App.exe --smoke-ui
-          if($LASTEXITCODE -ne 0){throw 'Downloaded GUI startup failed'}
+          $probe=Start-Process -FilePath $exe -ArgumentList '--smoke-ui' -WindowStyle Hidden -Wait -PassThru
+          if($probe.ExitCode -ne 0){throw 'Downloaded GUI startup failed'}
