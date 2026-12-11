@@ -76,5 +76,16 @@ public sealed class AnimationTests : IDisposable
         p.Load(new(){Actions=new(){["Idle"]=new(){Frames=["new"]}}});Assert.Equal("new",p.FramePath);Assert.Equal(0,p.FrameIndex);
     }
     [Fact] public void NaturalSortingHandlesLargeNumbersWithoutOverflow()=>Assert.Equal(new[]{"1.png","2.png","10.png","100000000000000000000.png"},new[]{"10.png","100000000000000000000.png","2.png","1.png"}.Order(NaturalFileComparer.Instance));
+    [Fact] public async Task BrokenLibraryEntryDoesNotHideHealthyCharacters()
+    {
+        await Service.ImportFramesAsync([Png("a.png")],"Good");var broken=Path.Combine(root,"data","pets","broken");Directory.CreateDirectory(broken);File.WriteAllText(Path.Combine(broken,"pet.json"),"""{"schemaVersion":9}""");
+        Assert.Single(await Service.ListAsync());
+    }
+    [Fact] public async Task FailedReplacementAndInvalidSettingsKeepPreviousFiles()
+    {
+        var resource=await Service.ImportFramesAsync([Png("a.png")],"Good");var before=File.ReadAllText(Path.Combine(resource.Directory,"pet.json"));
+        var bad=Path.Combine(root,"input","broken.png");File.WriteAllText(bad,"bad");await Assert.ThrowsAsync<InvalidDataException>(()=>Service.ReplaceActionAsync(resource.Directory,"Idle",[bad]));
+        resource.Manifest.Actions["Idle"].Fps=0;await Assert.ThrowsAsync<InvalidDataException>(()=>Service.SaveAsync(resource.Directory,resource.Manifest));Assert.Equal(before,File.ReadAllText(Path.Combine(resource.Directory,"pet.json")));
+    }
     public void Dispose(){if(Directory.Exists(root))Directory.Delete(root,true);}
 }

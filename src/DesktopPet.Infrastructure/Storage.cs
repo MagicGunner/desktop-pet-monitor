@@ -61,50 +61,8 @@ public sealed class PetLibrary(SettingsStore store)
             if(p.Exists && (p.Attributes&FileAttributes.ReparsePoint)!=0) throw new InvalidDataException("Linked resources are not supported.");
         return path;
     }
-    public static PetManifest Read(string directory)
-    {
-        var path=Path.Combine(directory,"pet.json");
-        var m=File.Exists(path)?JsonSerializer.Deserialize<PetManifest>(File.ReadAllText(path),SettingsStore.Json)??new():new PetManifest{Name=Path.GetFileName(directory)};
-        if(!File.Exists(path))
-        {
-            foreach(var state in Enum.GetNames<PetState>())
-            {
-                var sub=Directory.GetDirectories(directory).FirstOrDefault(d=>Path.GetFileName(d).Equals(state,StringComparison.OrdinalIgnoreCase));
-                var files=Directory.GetFiles(sub??directory,"*.png").Order(StringComparer.OrdinalIgnoreCase).Select(f=>Path.GetRelativePath(directory,f)).ToList();
-                if(files.Count>0) m.Actions[state]=new(){Frames=files};
-            }
-        }
-        if(m.Actions is null || m.Actions.Count==0) throw new InvalidDataException("No PNG frames / 未找到 PNG 帧");
-        if(m.Actions.Any(a=>a.Value is null||a.Value.Frames is null)||m.Actions.Sum(a=>a.Value.Frames.Count)>512) throw new InvalidDataException("Maximum 512 valid frames per pet.");
-        foreach(var a in m.Actions.Values)
-        {
-            a.Fps=double.IsFinite(a.Fps)?Math.Clamp(a.Fps,1,60):8;
-            foreach(var f in a.Frames) { var full=SafePath(directory,f); if(!f.EndsWith(".png",StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Use PNG sequences."); if(File.Exists(full)&&new FileInfo(full).Length>8*1024*1024) throw new InvalidDataException("Frame exceeds 8 MB."); }
-        }
-        m.Width=double.IsFinite(m.Width)?Math.Clamp(m.Width,32,512):180; m.Height=double.IsFinite(m.Height)?Math.Clamp(m.Height,32,512):180;
-        m.OffsetX=double.IsFinite(m.OffsetX)?Math.Clamp(m.OffsetX,-256,256):0;m.OffsetY=double.IsFinite(m.OffsetY)?Math.Clamp(m.OffsetY,-256,256):0;
-        return m;
-    }
-    public string Import(string source)
-    {
-        var m=Read(source);
-        if(m.Actions.Values.SelectMany(a=>a.Frames).Distinct().Select(f=>SafePath(source,f)).Where(File.Exists).Sum(f=>new FileInfo(f).Length)>256L*1024*1024)throw new InvalidDataException("Pet pack exceeds 256 MB.");
-        var dest=Path.Combine(store.Pets,Guid.NewGuid().ToString("N")); Directory.CreateDirectory(dest);
-        try
-        {
-            foreach(var f in m.Actions.Values.SelectMany(a=>a.Frames).Distinct())
-            {
-                var src=SafePath(source,f); if(!File.Exists(src)) continue;
-                var dst=SafePath(dest,f); Directory.CreateDirectory(Path.GetDirectoryName(dst)!); File.Copy(src,dst);
-            }
-            File.WriteAllText(Path.Combine(dest,"pet.json"),JsonSerializer.Serialize(m,SettingsStore.Json)); return dest;
-        }
-        catch { Directory.Delete(dest,true); throw; }
-    }
-    public IEnumerable<string> List() => Directory.GetDirectories(store.Pets).Where(d=>File.Exists(Path.Combine(d,"pet.json")));
-    public void Remove(string path)
-    {
-        if(!List().Contains(path)) throw new InvalidOperationException("Only imported pets may be deleted.");
-        Directory.Delete(path,true);
-    }
+    public static PetManifest Read(string directory) => PetManifestCodec.Read(directory);
+    public string Import(string source) => new PetResourceService(store).ImportFolderAsync(source).GetAwaiter().GetResult().Directory;
+    public IEnumerable<string> List() => Directory.GetDirectories(store.Pets).Where(d=>!Path.GetFileName(d).StartsWith('.')&&File.Exists(Path.Combine(d,"pet.json")));
+    public void Remove(string path) => new PetResourceService(store).DeleteAsync(path).GetAwaiter().GetResult();
 }

@@ -13,7 +13,7 @@ public sealed class PetResourceService(SettingsStore store) : IPetResourceServic
         var list=new List<PetSummary>();
         foreach(var dir in Directory.GetDirectories(store.Pets).Where(d=>!Path.GetFileName(d).StartsWith('.')))
         {
-            token.ThrowIfCancellationRequested();try{var m=PetManifestCodec.Read(dir);var thumbnail=m.Actions.Values.SelectMany(a=>a.Frames).Select(f=>PetLibrary.SafePath(dir,f)).FirstOrDefault(File.Exists);list.Add(new(dir,m.Id,m.Name,m.Actions.Count,thumbnail));}catch(Exception e) when(e is IOException or JsonException or ArgumentException){store.Log("Library entry: "+e.GetType().Name);}
+            token.ThrowIfCancellationRequested();try{var m=PetManifestCodec.Read(dir);var thumbnail=m.Actions.Values.SelectMany(a=>a.Frames).Select(f=>PetLibrary.SafePath(dir,f)).FirstOrDefault(File.Exists);list.Add(new(dir,m.Id,m.Name,m.Actions.Count,thumbnail));}catch(Exception e) when(e is IOException or InvalidDataException or JsonException or ArgumentException or InvalidOperationException){store.Log("Library entry: "+e.GetType().Name);}
         }
         return list;
     },token);
@@ -113,7 +113,7 @@ public sealed class PetResourceService(SettingsStore store) : IPetResourceServic
     string StageFiles(string[] files,CancellationToken token)
     {
         if(files.Length is 0 or >512)throw new InvalidDataException("Select 1–512 PNG files");var stage=Path.Combine(store.Root,".files-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(stage);
-        try{long bytes=0;int index=0;foreach(var file in files.Distinct().Order(NaturalFileComparer.Instance)){token.ThrowIfCancellationRequested();if(!file.EndsWith(".png",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Only PNG files are supported");var info=new FileInfo(file);bytes+=info.Length;if(info.Length>8*1024*1024||bytes>MaxBytes)throw new InvalidDataException("PNG import exceeds resource limits");File.Copy(file,Path.Combine(stage,$"{++index:0000}.png"));}return stage;}catch{Directory.Delete(stage,true);throw;}
+        try{long bytes=0;int index=0;foreach(var file in files.Distinct().OrderBy(f=>Path.GetFileName(f)!,NaturalFileComparer.Instance).ThenBy(f=>f,NaturalFileComparer.Instance)){token.ThrowIfCancellationRequested();if(!file.EndsWith(".png",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Only PNG files are supported");var info=new FileInfo(file);bytes+=info.Length;if(info.Length>8*1024*1024||bytes>MaxBytes)throw new InvalidDataException("PNG import exceeds resource limits");File.Copy(file,Path.Combine(stage,$"{++index:0000}-{Path.GetFileName(file)}"));}return stage;}catch{Directory.Delete(stage,true);throw;}
     }
     public static PetResource Load(string directory,CancellationToken token=default)=>Inspect(directory,PetManifestCodec.Read(directory),token);
     static PetResource Inspect(string directory,PetManifest m,CancellationToken token)
@@ -160,3 +160,5 @@ public sealed class PetResourceService(SettingsStore store) : IPetResourceServic
     }
     async Task<PetResource> Write(Func<PetResource> action,CancellationToken token){await writes.WaitAsync(token);try{return await Task.Run(action,token);}finally{writes.Release();}}
 }
+
+

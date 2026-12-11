@@ -14,13 +14,15 @@ public static class PetManifestCodec
             PetLibrary.SafePath(directory,"pet.json");
             if(new FileInfo(file).Length>1024*1024)throw new InvalidDataException("pet.json exceeds 1 MB");
             using var doc=JsonDocument.Parse(File.ReadAllText(file));
+            if(doc.RootElement.ValueKind!=JsonValueKind.Object)throw new InvalidDataException("pet.json must be a JSON object");
             manifest=JsonSerializer.Deserialize<PetManifest>(doc.RootElement,SettingsStore.Json)??throw new InvalidDataException("Empty manifest");
             if(!doc.RootElement.EnumerateObject().Any(p=>p.Name.Equals("Id",StringComparison.OrdinalIgnoreCase)))
                 manifest.Id=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(directory))).ToLowerInvariant()[..32];
             foreach(var p in doc.RootElement.EnumerateObject().Where(p=>p.Name.Equals("actions",StringComparison.OrdinalIgnoreCase)))
-                foreach(var action in p.Value.EnumerateObject())
+                foreach(var action in p.Value.ValueKind==JsonValueKind.Object?p.Value.EnumerateObject():throw new InvalidDataException("Actions must be a JSON object"))
                 {
                     var spec=manifest.Actions?.GetValueOrDefault(action.Name);if(spec is null)continue;
+                    if(action.Value.ValueKind!=JsonValueKind.Object)throw new InvalidDataException("Action must be a JSON object");
                     bool Has(string key)=>action.Value.EnumerateObject().Any(x=>x.Name.Equals(key,StringComparison.OrdinalIgnoreCase));
                     if(!Has("fps"))spec.Fps=manifest.DefaultFps;
                     if(!Has("priority"))spec.Priority=DefaultPriority(action.Name);
@@ -57,6 +59,7 @@ public static class PetManifestCodec
     {
         if(m.SchemaVersion is <1 or >2)throw new InvalidDataException("Unsupported pet.json schema version");m.SchemaVersion=2;
         if(string.IsNullOrWhiteSpace(m.Id)||m.Id.Length>128||string.IsNullOrWhiteSpace(m.Name)||m.Name.Length>200)throw new InvalidDataException("Character ID/name is required (maximum 128/200 characters)");
+        if(string.IsNullOrWhiteSpace(m.ResourceVersion)||m.ResourceVersion.Length>80)throw new InvalidDataException("Resource version is required (maximum 80 characters)");
         if(m.Actions is null||m.Actions.Count==0||m.Actions.Count>64)throw new InvalidDataException("A character requires 1–64 actions");
         var canonical=new Dictionary<string,AnimationSpec>(StringComparer.OrdinalIgnoreCase);
         foreach(var (name,a) in m.Actions)
