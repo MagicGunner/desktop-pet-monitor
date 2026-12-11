@@ -55,7 +55,13 @@ v0.2.0 基线为默认常显面板。集成版测试使用默认隐藏面板、�
 
 ## 发布和已知边界
 
+- [v0.3.0 正式 Release](https://github.com/MagicGunner/desktop-pet-monitor/releases/tag/v0.3.0) 对应 `06017fb412d19c2aa2cc33776cb528fc3412ea64`。[原生发布流水线](https://github.com/MagicGunner/desktop-pet-monitor/actions/runs/48838709670) 和 [公开下载验证](https://github.com/MagicGunner/desktop-pet-monitor/actions/runs/48839196867) 均通过。验证作业从 Release 重新下载两个 ZIP，校验 SHA-256，解压并运行下载得到的 Windows 程序自检和窗口 smoke。
 - 完整分支与文件清单见 [PR #2](https://github.com/MagicGunner/desktop-pet-monitor/pull/2/files)，视觉改动见 [UI 交付记录](UI-DELIVERY.md)。
 - 代码提交 `0d1d8783c418345d9a4b19da23b547cba6399636` 的 [Windows x64/macOS ARM64 原生 CI](https://github.com/MagicGunner/desktop-pet-monitor/actions/runs/48837871747) 均通过构建、50 项测试、打包、自检和窗口 smoke。
 - Windows x64 ZIP 和 macOS ARM64 应用 ZIP 未签名，macOS 未公证。
 - GPU、温度和外部 AI 任务生命周期的支持边界与 v0.2.0 一致。macOS 原生桌面行为和实体多显示器拖动此次未验证。
+
+| 正式下载 | SHA-256 |
+| --- | --- |
+| [Windows x64 ZIP](https://github.com/MagicGunner/desktop-pet-monitor/releases/download/v0.3.0/DesktopPetMonitor-v0.3.0-win-x64.zip) | `f3777553ba9e0b8912a3b03602a47dc90ef213e8463ef220629f25331fc53e0f` |
+| [macOS ARM64 ZIP](https://github.com/MagicGunner/desktop-pet-monitor/releases/download/v0.3.0/DesktopPetMonitor-v0.3.0-macos-arm64.zip) | `6cb8c10c24ff69500020acf8864c733b402fc891b1541bf0924aa314b67573a1` |
