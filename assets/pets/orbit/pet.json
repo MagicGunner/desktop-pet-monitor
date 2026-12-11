@@ -1,0 +1,119 @@
+{
+  "name": "Orbit",
+  "width": 180,
+  "height": 180,
+  "actions": {
+    "Idle": {
+      "fps": 8,
+      "loop": true,
+      "frames": [
+        "Idle/000.png",
+        "Idle/001.png",
+        "Idle/002.png",
+        "Idle/003.png",
+        "Idle/004.png",
+        "Idle/005.png",
+        "Idle/006.png",
+        "Idle/007.png"
+      ]
+    },
+    "Walk": {
+      "fps": 8,
+      "loop": true,
+      "frames": [
+        "Walk/000.png",
+        "Walk/001.png",
+        "Walk/002.png",
+        "Walk/003.png",
+        "Walk/004.png",
+        "Walk/005.png",
+        "Walk/006.png",
+        "Walk/007.png"
+      ]
+    },
+    "Sleep": {
+      "fps": 8,
+      "loop": true,
+      "frames": [
+        "Sleep/000.png",
+        "Sleep/001.png",
+        "Sleep/002.png",
+        "Sleep/003.png",
+        "Sleep/004.png",
+        "Sleep/005.png",
+        "Sleep/006.png",
+        "Sleep/007.png"
+      ]
+    },
+    "Thinking": {
+      "fps": 8,
+      "loop": true,
+      "frames": [
+        "Thinking/000.png",
+        "Thinking/001.png",
+        "Thinking/002.png",
+        "Thinking/003.png",
+        "Thinking/004.png",
+        "Thinking/005.png",
+        "Thinking/006.png",
+        "Thinking/007.png"
+      ]
+    },
+    "Working": {
+      "fps": 8,
+      "loop": true,
+      "frames": [
+        "Working/000.png",
+        "Working/001.png",
+        "Working/002.png",
+        "Working/003.png",
+        "Working/004.png",
+        "Working/005.png",
+        "Working/006.png",
+        "Working/007.png"
+      ]
+    },
+    "Happy": {
+      "fps": 8,
+      "loop": false,
+      "frames": [
+        "Happy/000.png",
+        "Happy/001.png",
+        "Happy/002.png",
+        "Happy/003.png",
+        "Happy/004.png",
+        "Happy/005.png",
+        "Happy/006.png",
+        "Happy/007.png"
+      ]
+    },
+    "Warning": {
+      "fps": 8,
+      "loop": true,
+      "frames": [
+        "Warning/000.png",
+        "Warning/001.png",
+        "Warning/002.png",
+        "Warning/003.png",
+        "Warning/004.png",
+        "Warning/005.png",
+        "Warning/006.png",
+        "Warning/007.png"
+      ]
+    },
+    "Interaction": {
+      "fps": 8,
+      "loop": false,
+      "frames": [
+        "Interaction/000.png",
+        "Interaction/001.png",
+        "Interaction/002.png",
+        "Interaction/003.png",
+        "Interaction/004.png",
+        "Interaction/005.png",
+        "Interaction/006.png",
+        "Interaction/007.png"
+      ]
+    }
+  }
+}

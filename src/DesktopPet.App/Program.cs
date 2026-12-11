@@ -1,2 +1,7 @@
-﻿// See https://aka.ms/new-console-template for more information
-DesktopPet.App.Program.Run(args);
+using Avalonia;
+namespace DesktopPet.App;
+internal static class EntryPoint
+{
+    [STAThread]
+    public static void Main(string[] args) => AppBuilder.Configure<PetApplication>().UsePlatformDetect().LogToTrace().StartWithClassicDesktopLifetime(args);
+}

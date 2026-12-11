@@ -39,10 +39,11 @@ public sealed class PetWindow : Window
         var show = new NativeMenuItem("显示 / Show"); show.Click += (_, _) => Show(); menu.Add(show);
         var exit = new NativeMenuItem("退出 / Exit"); exit.Click += (_, _) => (Application.Current!.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown(); menu.Add(exit);
         var icon = new TrayIcon { ToolTipText = "DesktopPet Monitor", Menu = menu };
-        using var stream = new MemoryStream(Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="));
+        using var stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit/Idle/000.png"));
         icon.Icon = new WindowIcon(stream); TrayIcon.SetIcons(Application.Current!, [icon]);
         Content = new Border { Background = new SolidColorBrush(Color.Parse("#E622293A")), CornerRadius = new CornerRadius(22), Padding = new Thickness(24), Child = new TextBlock { Text = "DesktopPet Monitor\n●  P1 ready\n拖动窗口 · 托盘退出", FontSize = 20 } };
         PointerPressed += (_, e) => { if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) BeginMoveDrag(e); };
     }
 }
+
 
