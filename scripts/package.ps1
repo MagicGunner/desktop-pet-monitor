@@ -40,3 +40,7 @@ if($Rid.StartsWith('osx')){
     try{$env:DESKTOPPET_DATA_DIR=Join-Path $root "artifacts/smoke/$Rid"; & "$out/DesktopPet.App.exe" --smoke-ui; if($LASTEXITCODE -ne 0){throw 'Windows GUI startup smoke test failed'}}finally{$env:DESKTOPPET_DATA_DIR=$oldDataDirectory}
     Compress-Archive "$out/*" "$root/artifacts/DesktopPetMonitor-$Version-win-x64.zip" -Force
 }
+$suffix=if($Rid -eq 'osx-arm64'){'macos-arm64'}else{$Rid}
+$archive=Join-Path $root "artifacts/DesktopPetMonitor-$Version-$suffix.zip"
+$hash=(Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+"$hash  $([IO.Path]::GetFileName($archive))" | Set-Content "$archive.sha256" -Encoding utf8
