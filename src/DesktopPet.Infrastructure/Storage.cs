@@ -9,7 +9,7 @@ public sealed class SettingsStore
     public string Pets => Path.Combine(Root,"pets");
     public SettingsStore(string? root=null)
     {
-        Root=root??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"DesktopPetMonitor");
+        Root=root??Environment.GetEnvironmentVariable("DESKTOPPET_DATA_DIR")??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"DesktopPetMonitor");
         Directory.CreateDirectory(Pets);
     }
     public AppSettings Load()
@@ -36,6 +36,11 @@ public sealed class SettingsStore
         s.Widgets.RemoveAll(w=>w is null);s.Rules.RemoveAll(r=>r is null);
         var ids=new HashSet<string>();foreach(var w in s.Widgets){if(string.IsNullOrWhiteSpace(w.Id)||!ids.Add(w.Id)){w.Id=Guid.NewGuid().ToString("N");ids.Add(w.Id);}w.Metric??="cpu";w.Name??="Metric";w.Color??="#7BD3CF";w.Format??="0.0";}
         s.QuietStart=Math.Clamp(s.QuietStart,0,23);s.QuietEnd=Math.Clamp(s.QuietEnd,0,23);
+        if(s.AntigravityPath=="agy")
+        {
+            var installed=OperatingSystem.IsWindows()?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"agy","bin","agy.exe"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".local","bin","agy");
+            if(File.Exists(installed))s.AntigravityPath=installed;
+        }
         foreach(var w in s.Widgets) { w.FontSize=Math.Clamp(w.FontSize,10,48); w.Width=Math.Clamp(w.Width,120,600); w.RefreshSeconds=Math.Clamp(w.RefreshSeconds,1,3600); }
     }
     public void Log(string message)

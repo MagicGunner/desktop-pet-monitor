@@ -8,6 +8,7 @@ namespace DesktopPet.Infrastructure;
 public sealed class SystemMetrics : ISystemMetrics
 {
     ulong lastIdle,lastTotal;
+    uint hostPort;
     readonly Dictionary<string,(long Rx,long Tx)> network=[];
     long lastTick;
     public async Task<IReadOnlyDictionary<string,MetricValue>> SampleAsync(CancellationToken token)
@@ -28,7 +29,8 @@ public sealed class SystemMetrics : ISystemMetrics
             else if(OperatingSystem.IsMacOS())
             {
                 uint count=4; var ticks=new uint[4];
-                if(host_statistics(mach_host_self(),3,ticks,ref count)!=0) throw new IOException("host_statistics failed");
+                if(hostPort==0)hostPort=mach_host_self();
+                if(host_statistics(hostPort,3,ticks,ref count)!=0) throw new IOException("host_statistics failed");
                 ulong total=ticks.Aggregate(0UL,(a,b)=>a+b), idle=ticks[2];
                 result["cpu"]=new(lastTotal==0||total<=lastTotal?null:Math.Clamp(100d*(total-lastTotal-(idle-lastIdle))/(total-lastTotal),0,100),"%"); lastTotal=total;lastIdle=idle;
                 var totalText=await ProcessRunner.ReadAsync("/usr/sbin/sysctl",["-n","hw.memsize"],token);

@@ -3,14 +3,18 @@
 A configurable .NET 10 / Avalonia desktop companion for Windows and macOS.
 透明桌宠、本机性能监控、可配置面板与可扩展 AI 额度 Provider。
 
-**Development build. Not yet accepted for v0.1.0.** See [acceptance](docs/ACCEPTANCE.md).
+**v0.1.0 — Windows priority.** macOS-specific desktop behavior remains pending verification.
+See [acceptance](docs/ACCEPTANCE.md).
+
+![Settings](docs/screenshots/settings.png)
+![Widget editor](docs/screenshots/widgets.png)
 
 ## Downloads / 下载
 
 [CI builds](https://github.com/MagicGunner/desktop-pet-monitor/actions/workflows/build.yml)
 provide Windows x64 ZIP and macOS ARM64 `.app` ZIP after native tests pass.
-[Releases](https://github.com/MagicGunner/desktop-pet-monitor/releases) will host accepted versions;
-no formal release is claimed before acceptance. CI artifacts require GitHub login.
+[Releases](https://github.com/MagicGunner/desktop-pet-monitor/releases) host downloadable versions.
+CI artifacts require GitHub login.
 
 Windows: extract the entire ZIP into a writable folder and run `DesktopPet.App.exe`.
 macOS: extract and move `DesktopPetMonitor.app` to Applications. Builds are unsigned
@@ -30,6 +34,10 @@ system security. On managed devices, approval from the administrator may be need
   to locate the executable bundled with their Codex installation.
 - Codex widgets `codex.primary` and `codex.secondary` show remaining percentage;
   use Countdown visualization to show reset time. Unavailable is never replaced by zero.
+- Antigravity: install the official `agy` CLI 1.5.22+, sign in separately, enable the
+  provider and set the executable path. Windows default `LocalAppData/agy/bin/agy.exe`
+  is detected when available. `agy usage --json` supplies Gemini and other-model
+  weekly/five-hour buckets, available separately in the widget selector.
 - Quiet hours suppress reminders. A sustained rule notifies only once until the condition clears.
 - The tray Show action disables click-through so input can be recovered.
 
@@ -83,12 +91,14 @@ Settings are written using temporary-file replacement. Corrupt JSON is retained 
 ## Boundaries
 
 - GPU and temperature: unsupported until a reliable platform-specific source is implemented.
-- Antigravity: installed app detected locally; no supported quota CLI verified. Provider
-  returns Unsupported, with no cookies or private API calls.
+- Antigravity: official `agy usage --json` verified with CLI 1.5.29. Missing CLI,
+  login or incompatible output produces Unavailable, never guessed quota.
 - External AI task lifecycle is not observed; no fabricated task-completed events.
-- macOS GUI, Spaces, fullscreen, menu-bar and click-through require real desktop acceptance.
+- macOS GUI-specific Spaces, fullscreen, menu-bar and click-through remain pending
+  verification and do not block this Windows-priority release.
 - UI currently uses bilingual labels, not a complete switchable localization catalog.
 - Reminder delivery is currently in-app; native OS notification integration is pending.
 
-Protocol reference: [official Codex App Server documentation](https://developers.openai.com/codex/app-server).
+Protocol references: [Codex App Server](https://developers.openai.com/codex/app-server),
+[Antigravity usage](https://antigravity.google/docs/cli/commands/usage/).
 License: [MIT](LICENSE). Original demo artwork is also MIT; see [distribution review](docs/DISTRIBUTION.md).

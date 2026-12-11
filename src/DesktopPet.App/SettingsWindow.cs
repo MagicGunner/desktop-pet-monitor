@@ -11,6 +11,7 @@ using System.Text.Json;
 namespace DesktopPet.App;
 public sealed class SettingsWindow : Window
 {
+    sealed record PetChoice(string Directory,string Name){public override string ToString()=>Name;}
     readonly MonitorViewModel vm;readonly PetWindow pet;
     readonly TextBlock message=new(){TextWrapping=TextWrapping.Wrap,Foreground=Brush.Parse("#7BD3CF")};
     public SettingsWindow(MonitorViewModel vm,PetWindow pet)
@@ -48,15 +49,15 @@ public sealed class SettingsWindow : Window
     {
         var p=Column();p.Children.Add(Text("导入包含 PNG 或动作子文件夹的目录；支持 pet.json 多动作清单。用户资源独立保存。GIF / WebP 动画暂不支持，请导出 PNG 序列。"));
         var list=new ComboBox{HorizontalAlignment=HorizontalAlignment.Stretch};
-        void Reload(){list.ItemsSource=new[]{Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit")}.Concat(vm.Library.List()).ToArray();list.SelectedItem=vm.Settings.PetDirectory;}
+        void Reload(){var choices=new[]{Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit")}.Concat(vm.Library.List()).Select(d=>{try{return new PetChoice(d,PetLibrary.Read(d).Name);}catch{return new PetChoice(d,"缺失 / Unavailable");}}).ToArray();list.ItemsSource=choices;list.SelectedItem=choices.FirstOrDefault(c=>c.Directory==vm.Settings.PetDirectory)??choices.First();}
         Reload();p.Children.Add(list);
-        p.Children.Add(PetWindow.Button("切换角色 / Select pet",()=>{if(list.SelectedItem is string path){vm.Settings.PetDirectory=path;pet.ReloadPet();Save();}}));
+        p.Children.Add(PetWindow.Button("切换角色 / Select pet",()=>{if(list.SelectedItem is PetChoice choice){vm.Settings.PetDirectory=choice.Directory;pet.ReloadPet();Save();}}));
         var import=PetWindow.Button("导入文件夹 / Import folder",()=>{});import.Click+=async(_,_)=>{
             var dirs=await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions{Title="选择角色文件夹 / Select pet folder",AllowMultiple=false});
             if(dirs.Count==0)return;
             try{var path=dirs[0].TryGetLocalPath()??throw new IOException("Local folder required");var imported=await Task.Run(()=>vm.Library.Import(path));vm.Settings.PetDirectory=imported;pet.ReloadPet();Reload();Save();}catch(Exception e){message.Text="导入失败 / Import failed: "+e.Message;}
         };p.Children.Add(import);
-        p.Children.Add(PetWindow.Button("删除选中的导入角色 / Delete imported pet",()=>{try{if(list.SelectedItem is string path){vm.Library.Remove(path);if(vm.Settings.PetDirectory==path)vm.Settings.PetDirectory="";pet.ReloadPet();Reload();Save();}}catch(Exception e){message.Text=e.Message;}}));
+        p.Children.Add(PetWindow.Button("删除选中的导入角色 / Delete imported pet",()=>{try{if(list.SelectedItem is PetChoice choice){vm.Library.Remove(choice.Directory);if(vm.Settings.PetDirectory==choice.Directory)vm.Settings.PetDirectory="";pet.ReloadPet();Reload();Save();}}catch(Exception e){message.Text=e.Message;}}));
         var actions=new ComboBox{ItemsSource=Enum.GetNames<PetState>(),SelectedIndex=0};p.Children.Add(actions);p.Children.Add(PetWindow.Button("预览动作 / Preview action",()=>{if(actions.SelectedItem is string s)pet.SetState(Enum.Parse<PetState>(s));}));return p;
     }
     Control Widgets()
@@ -103,6 +104,6 @@ public sealed class SettingsWindow : Window
         foreach(var rule in vm.Settings.Rules){p.Children.Add(Text(rule.Metric+" → "+rule.State));Check(p,"启用 / Enabled",rule.Enabled,v=>rule.Enabled=v);Number(p,"阈值 / Threshold",rule.Threshold,0,100,v=>rule.Threshold=v);Number(p,"持续秒数 / Duration",rule.DurationSeconds,0,3600,v=>rule.DurationSeconds=(int)v);Number(p,"优先级 / Priority",rule.Priority,0,100,v=>rule.Priority=(int)v);}
         p.Children.Add(Text("规则持续满足只提醒一次；恢复后可重新提醒。任务生命周期未有可靠来源时不触发 AI 任务事件。"));return p;
     }
-    Control About(){var p=Column();p.Children.Add(Text("DesktopPet Monitor · 0.1.0 development\n.NET 10 · Avalonia · MIT\n本机处理监控数据，用户资源不会随升级覆盖。\n更新方式：从项目 GitHub Releases 手动下载。\n未签名 / Unsigned\n配置目录："+vm.Store.Root));return p;}
+    Control About(){var p=Column();p.Children.Add(Text("DesktopPet Monitor · 0.1.0\n.NET 10 · Avalonia · MIT\n本机处理监控数据，用户资源不会随升级覆盖。\n更新方式：从项目 GitHub Releases 手动下载。\n未签名 / Unsigned\n配置目录："+vm.Store.Root));p.Children.Add(PetWindow.Button("查看更新 / Check releases",()=>System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/MagicGunner/desktop-pet-monitor/releases"){UseShellExecute=true})));return p;}
 }
 

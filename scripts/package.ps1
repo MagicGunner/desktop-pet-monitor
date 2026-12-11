@@ -1,7 +1,7 @@
-param([string]$Rid='win-x64',[string]$Version='dev')
+param([ValidateSet('win-x64','osx-arm64')][string]$Rid='win-x64',[ValidatePattern('^(dev|v?\d+\.\d+\.\d+([-+][0-9A-Za-z.-]+)?)$')][string]$Version='dev')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot -Parent
-$out=Join-Path $root "artifacts/$Rid"
+$out=Join-Path $root "artifacts/staging/$Version/$Rid"
 dotnet publish "$root/src/DesktopPet.App" -c Release -r $Rid --self-contained true -o $out
 if($LASTEXITCODE -ne 0){throw 'Publish failed'}
 Copy-Item "$root/LICENSE","$root/docs/DISTRIBUTION.md" $out
@@ -30,13 +30,13 @@ if($Rid.StartsWith('osx')){
     chmod +x "$bundle/MacOS/DesktopPet.App"
     & "$bundle/MacOS/DesktopPet.App" --self-test
     if($LASTEXITCODE -ne 0){throw 'macOS executable smoke test failed'}
-    & "$bundle/MacOS/DesktopPet.App" --smoke-ui
-    if($LASTEXITCODE -ne 0){throw 'macOS GUI startup smoke test failed'}
+    $oldDataDirectory=$env:DESKTOPPET_DATA_DIR
+    try{$env:DESKTOPPET_DATA_DIR=Join-Path $root "artifacts/smoke/$Rid"; & "$bundle/MacOS/DesktopPet.App" --smoke-ui; if($LASTEXITCODE -ne 0){throw 'macOS GUI startup smoke test failed'}}finally{$env:DESKTOPPET_DATA_DIR=$oldDataDirectory}
     ditto -c -k --sequesterRsrc --keepParent "$root/artifacts/DesktopPetMonitor.app" "$root/artifacts/DesktopPetMonitor-$Version-macos-arm64.zip"
 }else{
     & "$out/DesktopPet.App.exe" --self-test
     if($LASTEXITCODE -ne 0){throw 'Windows executable smoke test failed'}
-    & "$out/DesktopPet.App.exe" --smoke-ui
-    if($LASTEXITCODE -ne 0){throw 'Windows GUI startup smoke test failed'}
+    $oldDataDirectory=$env:DESKTOPPET_DATA_DIR
+    try{$env:DESKTOPPET_DATA_DIR=Join-Path $root "artifacts/smoke/$Rid"; & "$out/DesktopPet.App.exe" --smoke-ui; if($LASTEXITCODE -ne 0){throw 'Windows GUI startup smoke test failed'}}finally{$env:DESKTOPPET_DATA_DIR=$oldDataDirectory}
     Compress-Archive "$out/*" "$root/artifacts/DesktopPetMonitor-$Version-win-x64.zip" -Force
 }
