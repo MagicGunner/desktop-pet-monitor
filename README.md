@@ -1,0 +1,94 @@
+# DesktopPet Monitor
+
+A configurable .NET 10 / Avalonia desktop companion for Windows and macOS.
+透明桌宠、本机性能监控、可配置面板与可扩展 AI 额度 Provider。
+
+**Development build. Not yet accepted for v0.1.0.** See [acceptance](docs/ACCEPTANCE.md).
+
+## Downloads / 下载
+
+[CI builds](https://github.com/MagicGunner/desktop-pet-monitor/actions/workflows/build.yml)
+provide Windows x64 ZIP and macOS ARM64 `.app` ZIP after native tests pass.
+[Releases](https://github.com/MagicGunner/desktop-pet-monitor/releases) will host accepted versions;
+no formal release is claimed before acceptance. CI artifacts require GitHub login.
+
+Windows: extract the entire ZIP into a writable folder and run `DesktopPet.App.exe`.
+macOS: extract and move `DesktopPetMonitor.app` to Applications. Builds are unsigned
+and not notarized. Follow your organization's Gatekeeper policy; do not disable
+system security. On managed devices, approval from the administrator may be needed.
+
+## Usage / 使用
+
+- Drag the pet to move; right-click the pet or choose Settings from the tray/menu bar.
+- Settings → Pets → Import folder accepts a transparent PNG folder or PNG action folders.
+  Select an imported directory and click Select pet. No recompilation is needed.
+- Settings → Widgets: add/remove, select a metric and visualization, rename, set color,
+  font, width, format and refresh interval. Drag a row or use ↑/↓ to reorder.
+- Save all persists the layout. Save/load named presets; disable Show panel for pet-only mode.
+- Settings → AI: enable Codex, supply the path to the official `codex` executable,
+  sign in using the CLI separately, then Refresh now. Windows Store users may need
+  to locate the executable bundled with their Codex installation.
+- Codex widgets `codex.primary` and `codex.secondary` show remaining percentage;
+  use Countdown visualization to show reset time. Unavailable is never replaced by zero.
+- Quiet hours suppress reminders. A sustained rule notifies only once until the condition clears.
+- The tray Show action disables click-through so input can be recovered.
+
+## Character packs / 角色包
+
+```json
+{
+  "name": "My pet",
+  "width": 180,
+  "height": 180,
+  "offsetX": 0,
+  "offsetY": 0,
+  "actions": {
+    "Idle": { "fps": 8, "loop": true, "frames": ["idle/000.png", "idle/001.png"] },
+    "Happy": { "fps": 12, "loop": false, "frames": ["happy/000.png"] }
+  }
+}
+```
+
+Supported states: Idle, Walk, Sleep, Thinking, Working, Happy, Warning, Interaction.
+Missing actions use Idle, then the first available action. Invalid/missing characters
+fall back to the bundled Orbit. Names are case-sensitive in explicit manifests.
+Without `pet.json`, PNGs in the root or state-named subfolders are recognized automatically.
+Use zero-padded filenames for sequence ordering. Up to 512 frames, 8 MB per frame;
+frames are decoded at a bounded width. GIF/WebP animation is not implemented yet.
+Import copies resources into the user's own library. Never publish private imported images.
+
+## Build / 开发
+
+Install .NET SDK 10, then:
+
+```sh
+dotnet build -c Release
+dotnet test -c Release
+dotnet run --project src/DesktopPet.App
+```
+
+On the target OS, run `pwsh scripts/package.ps1 -Rid win-x64` or `-Rid osx-arm64`.
+The packages are self-contained and do not require users to install .NET.
+
+Architecture: Core holds serializable settings, widgets, rules and Provider contracts.
+Infrastructure implements JSON persistence, resource imports, native system sampling,
+startup integration and read-only Codex stdio RPC. App holds Avalonia views and the
+CommunityToolkit observable ViewModel, composed with Microsoft.Extensions.Hosting/DI.
+Platform calls are isolated in SystemMetrics, StartupService and PlatformWindow.
+
+Configuration is stored under OS ApplicationData/DesktopPetMonitor, including `pets/`.
+Settings are written using temporary-file replacement. Corrupt JSON is retained as
+`settings.json.invalid`. Diagnostic logs rotate at 1 MB and exclude CLI responses/secrets.
+
+## Boundaries
+
+- GPU and temperature: unsupported until a reliable platform-specific source is implemented.
+- Antigravity: installed app detected locally; no supported quota CLI verified. Provider
+  returns Unsupported, with no cookies or private API calls.
+- External AI task lifecycle is not observed; no fabricated task-completed events.
+- macOS GUI, Spaces, fullscreen, menu-bar and click-through require real desktop acceptance.
+- UI currently uses bilingual labels, not a complete switchable localization catalog.
+- Reminder delivery is currently in-app; native OS notification integration is pending.
+
+Protocol reference: [official Codex App Server documentation](https://developers.openai.com/codex/app-server).
+License: [MIT](LICENSE). Original demo artwork is also MIT; see [distribution review](docs/DISTRIBUTION.md).

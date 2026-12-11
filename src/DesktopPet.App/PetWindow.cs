@@ -110,12 +110,14 @@ public sealed class PetWindow : Window
         status.Text="● "+s+" · "+DateTime.Now.ToString("HH:mm:ss");
         if(vm.Settings.Sound)PlatformWindow.Beep();
     }
-    readonly Dictionary<string,(DateTimeOffset Time,Control View)> cache=[];
+    readonly Dictionary<string,(DateTimeOffset Time,string Config,Control View)> cache=[];
     void RenderWidgets()
     {
         widgets.Children.Clear();
         foreach(var w in vm.Settings.Widgets.Where(w=>w.Enabled))
         {
+            var fingerprint=System.Text.Json.JsonSerializer.Serialize(w);
+            if(cache.TryGetValue(w.Id,out var cached)&&cached.Config==fingerprint&&(DateTimeOffset.Now-cached.Time).TotalSeconds<w.RefreshSeconds){widgets.Children.Add(cached.View);continue;}
             var block=new StackPanel{Width=w.Width,Spacing=4};IBrush color;try{color=Brush.Parse(w.Color);}catch{color=Brushes.White;}
             block.Children.Add(new TextBlock{Text=w.Name,FontSize=11,Foreground=Brush.Parse("#A6B2C8")});
             vm.Metrics.TryGetValue(w.Metric,out var value);value??=new(null,"","暂无数据 / Unavailable");
@@ -127,8 +129,9 @@ public sealed class PetWindow : Window
             if(w.Kind==WidgetKind.Progress&&value.Value is double percent)block.Children.Add(new ProgressBar{Minimum=0,Maximum=100,Value=percent,Height=5,Foreground=color});
             if(w.Kind==WidgetKind.Sparkline&&vm.History.TryGetValue(w.Metric,out var q)&&q.Count>1)
             {var data=q.ToArray();var max=Math.Max(1,data.Max());block.Children.Add(new Avalonia.Controls.Shapes.Polyline{Height=36,Width=w.Width,Stroke=color,StrokeThickness=2,Points=new Avalonia.Collections.AvaloniaList<Point>(data.Select((n,i)=>new Point(i*w.Width/(data.Length-1),36-n/max*34)))});}
-            widgets.Children.Add(block);
+            cache[w.Id]=(DateTimeOffset.Now,fingerprint,block);widgets.Children.Add(block);
         }
+        foreach(var key in cache.Keys.Where(k=>!vm.Settings.Widgets.Any(w=>w.Id==k)).ToArray())cache.Remove(key);
     }
 }
 

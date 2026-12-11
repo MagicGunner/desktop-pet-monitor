@@ -8,7 +8,7 @@ public static class PlatformWindow
         var handle=window.TryGetPlatformHandle()?.Handle??IntPtr.Zero;if(handle==IntPtr.Zero)return;
         if(OperatingSystem.IsWindows()){var style=GetWindowLongPtr(handle,-20).ToInt64();SetWindowLongPtr(handle,-20,new IntPtr(enabled?style|0x20:style&~0x20));}
         // Avalonia macOS handle is NSWindow; Cocoa messaging is isolated here.
-        else if(OperatingSystem.IsMacOS())objc_msgSend(handle,sel_registerName("setIgnoresMouseEvents:"),enabled);
+        else if(OperatingSystem.IsMacOS()&&window.TryGetPlatformHandle()?.HandleDescriptor=="NSWindow")objc_msgSend(handle,sel_registerName("setIgnoresMouseEvents:"),enabled);
     }
     public static void Beep(){if(OperatingSystem.IsWindows())MessageBeep(0);}
     [DllImport("user32.dll",EntryPoint="GetWindowLongPtrW")]static extern IntPtr GetWindowLongPtr(IntPtr h,int n);
