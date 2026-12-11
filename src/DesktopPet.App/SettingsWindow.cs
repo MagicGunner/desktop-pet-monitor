@@ -280,21 +280,27 @@ public sealed partial class SettingsWindow : Window
         {
             var p = Column(10);
             var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 8 };
-            var direction = r.Below ? "<" : ">";
-            header.Children.Add(new TextBlock
+            var summary = new TextBlock
             {
-                Text = $"{r.Metric}  {direction}  {r.Threshold:0.#}",
                 FontSize = 14,
                 FontWeight = FontWeight.SemiBold,
                 Foreground = Palette.TextPrimary,
                 VerticalAlignment = VerticalAlignment.Center,
                 TextWrapping = TextWrapping.Wrap,
-            });
-            var badgeBg = r.State == PetState.Warning ? Palette.WarningSoftBg : Palette.AccentSoftBg;
-            var badgeFg = r.State == PetState.Warning ? Palette.Warning : Palette.AccentBright;
-            var stateBadge = UiTheme.Badge($"→ {r.State}", badgeFg, badgeBg);
+            };
+            header.Children.Add(summary);
+            var stateBadge = new ContentControl();
             Grid.SetColumn(stateBadge, 1);
             header.Children.Add(stateBadge);
+            void UpdateSummary()
+            {
+                summary.Text = $"{r.Metric}  {(r.Below ? "<" : ">")}  {r.Threshold:0.#}";
+                var warning = r.State == PetState.Warning;
+                stateBadge.Content = UiTheme.Badge($"→ {r.State}",
+                    warning ? Palette.Warning : Palette.AccentBright,
+                    warning ? Palette.WarningSoftBg : Palette.AccentSoftBg);
+            }
+            UpdateSummary();
 
             p.Children.Add(header);
             p.Children.Add(Divider());
@@ -305,20 +311,20 @@ public sealed partial class SettingsWindow : Window
             };
             metric.SelectionChanged += (_, _) =>
             {
-                if (metric.SelectedItem is string selection) r.Metric = selection;
+                if (metric.SelectedItem is string selection) { r.Metric = selection; UpdateSummary(); }
             };
             var state = new ComboBox { ItemsSource = Enum.GetValues<PetState>(), SelectedItem = r.State };
             state.SelectionChanged += (_, _) =>
             {
-                if (state.SelectedItem is PetState selection) r.State = selection;
+                if (state.SelectedItem is PetState selection) { r.State = selection; UpdateSummary(); }
             };
             p.Children.Add(Caption(L("数据源", "Metric")));
             p.Children.Add(metric);
             p.Children.Add(Caption(L("触发动作", "Pet action")));
             p.Children.Add(state);
             Toggle(p, L("启用此规则", "Rule enabled"), r.Enabled, v => r.Enabled = v);
-            Toggle(p, L("低于阈值时触发", "Trigger below threshold"), r.Below, v => r.Below = v);
-            Number(p, L("触发阈值", "Threshold"), r.Threshold, 0, 100, v => r.Threshold = v);
+            Toggle(p, L("低于阈值时触发", "Trigger below threshold"), r.Below, v => { r.Below = v; UpdateSummary(); });
+            Number(p, L("触发阈值", "Threshold"), r.Threshold, 0, 100, v => { r.Threshold = v; UpdateSummary(); });
             Number(p, L("持续秒数", "Sustained duration (s)"), r.DurationSeconds, 0, 3600, v => r.DurationSeconds = (int)v);
             Number(p, L("优先级", "Priority"), r.Priority, 0, 100, v => r.Priority = (int)v);
             p.Children.Add(StyledButton(L("移除规则", "Remove rule"), () =>
