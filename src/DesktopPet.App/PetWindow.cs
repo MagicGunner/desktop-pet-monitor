@@ -20,8 +20,12 @@ public sealed class PetWindow : Window
     readonly Dictionary<string,List<Bitmap>> frames=[];
     readonly DispatcherTimer timer=new();
     readonly DispatcherTimer savePosition=new(){Interval=TimeSpan.FromMilliseconds(600)};
-    PetManifest manifest=new(); PetState state; int frame; double elapsed;
-    DateTimeOffset interactionUntil;
+    PetManifest manifest=new();
+    readonly AnimationPlayer player=new();
+    readonly System.Diagnostics.Stopwatch animationClock=System.Diagnostics.Stopwatch.StartNew();
+    TimeSpan lastTick;
+    DateTimeOffset lastInteraction=DateTimeOffset.Now, movingUntil;
+    PetState continuousState=PetState.Idle;
     SettingsWindow? settings;
     int loadVersion;bool closed;
     Border panel;
@@ -35,12 +39,14 @@ public sealed class PetWindow : Window
         var buttons=new StackPanel{Orientation=Orientation.Horizontal,Spacing=6};buttons.Children.Add(Button("⚙",()=>OpenSettings()));buttons.Children.Add(Button("−",()=>{vm.Settings.PanelVisible=false;Apply();vm.Save();}));column.Children.Add(buttons);
         panel=new Border{Background=Brush.Parse("#EE202737"),CornerRadius=new CornerRadius(16),Padding=new Thickness(16),Child=column,VerticalAlignment=VerticalAlignment.Center};
         body.Children.Add(pet);body.Children.Add(panel);Content=body;
-        pet.PointerPressed+=(_,e)=>{if(e.GetCurrentPoint(pet).Properties.IsRightButtonPressed){OpenSettings();return;}interactionUntil=DateTimeOffset.Now.AddSeconds(3);SetState(PetState.Interaction);if(!vm.Settings.Locked&&e.GetCurrentPoint(pet).Properties.IsLeftButtonPressed)BeginMoveDrag(e);};
+        pet.PointerPressed+=(_,e)=>{lastInteraction=DateTimeOffset.Now;if(e.GetCurrentPoint(pet).Properties.IsRightButtonPressed){OpenSettings();return;}SetState(PetState.Interaction);if(!vm.Settings.Locked&&e.GetCurrentPoint(pet).Properties.IsLeftButtonPressed)BeginMoveDrag(e);};
+        pet.PointerMoved+=(_,_)=>lastInteraction=DateTimeOffset.Now;
         var context=new ContextMenu();context.Items.Add(new MenuItem{Header="设置 / Settings",Command=new CommunityToolkit.Mvvm.Input.RelayCommand(OpenSettings)});ContextMenu=context;
-        PositionChanged+=(_,_)=>{savePosition.Stop();savePosition.Start();};
+        PositionChanged+=(_,_)=>{lastInteraction=DateTimeOffset.Now;movingUntil=lastInteraction.AddMilliseconds(500);savePosition.Stop();savePosition.Start();};
         savePosition.Tick+=(_,_)=>{savePosition.Stop();ClampPosition();vm.Settings.X=Position.X;vm.Settings.Y=Position.Y;vm.Save();};
         timer.Tick+=(_,_)=>Animate();timer.Interval=TimeSpan.FromSeconds(1d/vm.Settings.Fps);
-        vm.Updated+=RenderWidgets;vm.StateChanged+=(s,notify)=>{if(DateTimeOffset.Now>interactionUntil)SetState(s);if(notify)Notify(s);};
+        vm.Updated+=RenderWidgets;vm.StateChanged+=(s,notify)=>{SetState(s);if(notify)Notify(s);};
+        vm.PetEditor.ActivePetChanged+=ReloadPet;
         vm.Store.Log("Building tray");BuildTray();vm.Store.Log("Tray ready");Opened+=(_,_)=>{vm.Store.Log("Window opened");Apply();Position=new(vm.Settings.X,vm.Settings.Y);ClampPosition();timer.Start();vm.Start();};
         Closed+=(_,_)=>{closed=true;timer.Stop();savePosition.Stop();vm.Dispose();foreach(var b in frames.Values.SelectMany(x=>x).Distinct())b.Dispose();};
         Opened+=(_,_)=>ReloadPet();vm.Store.Log("Window constructor end");
@@ -61,7 +67,8 @@ public sealed class PetWindow : Window
     {
         SettingsStore.Normalize(vm.Settings);Topmost=vm.Settings.Topmost;Opacity=vm.Settings.Opacity;
         Application.Current!.RequestedThemeVariant=vm.Settings.LightTheme?Avalonia.Styling.ThemeVariant.Light:Avalonia.Styling.ThemeVariant.Dark;
-        pet.Width=manifest.Width*vm.Settings.Scale;pet.Height=manifest.Height*vm.Settings.Scale;
+        var canvasScale=Math.Min(1,300/Math.Max(manifest.Width,manifest.Height));
+        pet.Width=manifest.Width*canvasScale*vm.Settings.Scale;pet.Height=manifest.Height*canvasScale*vm.Settings.Scale;
         Width=pet.Width+(vm.Settings.PanelVisible?vm.Settings.Widgets.Where(w=>w.Enabled).Select(w=>w.Width).DefaultIfEmpty(220).Max()+42:0);
         Height=Math.Max(pet.Height,vm.Settings.PanelVisible?vm.Settings.Widgets.Where(w=>w.Enabled).Sum(w=>w.FontSize+45+(w.Kind==WidgetKind.Sparkline?36:0))+110:0);
         pet.RenderTransform=new TranslateTransform(manifest.OffsetX,manifest.OffsetY);
@@ -80,20 +87,24 @@ public sealed class PetWindow : Window
         }
         catch(Exception e){vm.Store.Log("Pet load failed: "+e.GetType().Name);status.Text="角色加载失败 / Pet load failed";return;}
         if(closed||version!=loadVersion){next.Dispose();return;}
-        pet.Source=null;foreach(var b in frames.Values.SelectMany(x=>x).Distinct())b.Dispose();frames.Clear();
+        var previous=frames.Values.SelectMany(x=>x).Distinct().ToArray();frames.Clear();
         manifest=next.Manifest;foreach(var pair in next.Frames)frames[pair.Key]=pair.Value;
-        SetState(PetState.Idle,true);Apply();
+        player.Load(manifest);lastTick=animationClock.Elapsed;SetState(PetState.Idle,true);Apply();foreach(var b in previous)b.Dispose();
     }
-    public void SetState(PetState next,bool force=false){if(state==next&&!force)return;state=next;frame=0;elapsed=0;Animate();}
+    public void SetState(PetState next,bool force=false)
+    {
+        if(next is PetState.Happy or PetState.Interaction)player.Trigger(next.ToString(),force);
+        else{continuousState=next;player.SetPersistent(next.ToString());}
+        DrawFrame();
+    }
     void Animate()
     {
-        if(!IsVisible)return;
-        var key=frames.TryGetValue(state.ToString(),out var found)&&found.Count>0?state.ToString():frames.TryGetValue("Idle",out var idle)&&idle.Count>0?"Idle":frames.FirstOrDefault(x=>x.Value.Count>0).Key;
-        if(key is null)return;
-        var list=frames[key];var spec=manifest.Actions[key];elapsed+=timer.Interval.TotalSeconds*vm.Settings.Speed;
-        while(elapsed>=1/spec.Fps){elapsed-=1/spec.Fps;frame++;if(frame>=list.Count){if(spec.Loop)frame=0;else if(state!=PetState.Idle){state=PetState.Idle;frame=0;elapsed=0;return;}else{frame=list.Count-1;elapsed=0;break;}}}
-        pet.Source=list[Math.Min(frame,list.Count-1)];
+        var now=animationClock.Elapsed;var delta=now-lastTick;lastTick=now;if(!IsVisible)return;
+        var state=continuousState;
+        if(state==PetState.Idle)state=DateTimeOffset.Now<movingUntil?PetState.Walk:(DateTimeOffset.Now-lastInteraction).TotalSeconds>=vm.Settings.SleepAfterSeconds?PetState.Sleep:PetState.Idle;
+        player.SetPersistent(state.ToString());player.Speed=vm.Settings.Speed;player.Advance(delta);DrawFrame();
     }
+    void DrawFrame(){if(frames.TryGetValue(player.Action,out var list)&&list.Count>0){pet.Source=list[Math.Min(player.FrameIndex,list.Count-1)];var spec=player.Current!;pet.RenderTransform=new TransformGroup{Children={new ScaleTransform(manifest.DefaultScale*spec.Scale,manifest.DefaultScale*spec.Scale),new TranslateTransform(manifest.OffsetX+spec.OffsetX,manifest.OffsetY+spec.OffsetY)}};}}
     void ClampPosition()
     {
         var screen=Screens.ScreenFromPoint(Position)??Screens.Primary;if(screen is null)return;

@@ -4,7 +4,7 @@ using DesktopPet.Infrastructure;
 namespace DesktopPet.App;
 
 // Decode off the UI thread; ownership transfers to PetWindow only after completion.
-internal sealed class PetAssets : IDisposable
+public sealed class PetAssets : IDisposable
 {
     public PetManifest Manifest {get;private set;}=new();
     public Dictionary<string,List<Bitmap>> Frames {get;}=[];
@@ -13,9 +13,11 @@ internal sealed class PetAssets : IDisposable
         var assets=new PetAssets();
         try
         {
-            assets.Manifest=PetLibrary.Read(directory);var decoded=new Dictionary<string,Bitmap>();
+            var resource=PetResourceService.Load(directory);
+            assets.Manifest=resource.Manifest;var decoded=new Dictionary<string,Bitmap>();
             foreach(var (key,spec) in assets.Manifest.Actions)
             {
+                spec.Frames=resource.Frames[key].Select(f=>f.Path).ToList();
                 var list=new List<Bitmap>();assets.Frames[key]=list;
                 foreach(var file in spec.Frames.Select(f=>PetLibrary.SafePath(directory,f)).Where(File.Exists))
                 {
