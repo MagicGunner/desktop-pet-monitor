@@ -1,0 +1,25 @@
+param([string]$Rid='win-x64',[string]$Version='dev')
+$ErrorActionPreference='Stop'
+$root=Split-Path $PSScriptRoot -Parent
+$out=Join-Path $root "artifacts/$Rid"
+dotnet publish "$root/src/DesktopPet.App" -c Release -r $Rid --self-contained true -o $out
+if($LASTEXITCODE -ne 0){throw 'Publish failed'}
+Copy-Item "$root/LICENSE","$root/docs/DISTRIBUTION.md" $out
+if($Rid.StartsWith('osx')){
+    $bundle=Join-Path $root 'artifacts/DesktopPetMonitor.app/Contents'
+    New-Item -ItemType Directory -Force "$bundle/MacOS","$bundle/Resources" | Out-Null
+    Copy-Item "$out/*" "$bundle/MacOS" -Recurse -Force
+    @'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>CFBundleName</key><string>DesktopPet Monitor</string><key>CFBundleIdentifier</key><string>io.desktoppet.monitor</string><key>CFBundleExecutable</key><string>DesktopPet.App</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleVersion</key><string>0.1.0</string><key>NSHighResolutionCapable</key><true/></dict></plist>
+'@ | Set-Content "$bundle/Info.plist"
+    chmod +x "$bundle/MacOS/DesktopPet.App"
+    & "$bundle/MacOS/DesktopPet.App" --self-test
+    if($LASTEXITCODE -ne 0){throw 'macOS executable smoke test failed'}
+    ditto -c -k --sequesterRsrc --keepParent "$root/artifacts/DesktopPetMonitor.app" "$root/artifacts/DesktopPetMonitor-$Version-macos-arm64.zip"
+}else{
+    & "$out/DesktopPet.App.exe" --self-test
+    if($LASTEXITCODE -ne 0){throw 'Windows executable smoke test failed'}
+    Compress-Archive "$out/*" "$root/artifacts/DesktopPetMonitor-$Version-win-x64.zip" -Force
+}

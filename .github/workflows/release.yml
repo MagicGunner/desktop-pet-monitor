@@ -1,0 +1,52 @@
+name: Publish accepted release
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Accepted version tag, e.g. v0.1.0'
+        required: true
+      acceptance:
+        description: 'Enter ACCEPTED only after docs/ACCEPTANCE.md is complete'
+        required: true
+permissions:
+  contents: write
+jobs:
+  build:
+    if: inputs.acceptance == 'ACCEPTED'
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: macos-14
+            rid: osx-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test -c Release
+      - shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: ./scripts/package.ps1 -Rid '${{ matrix.rid }}' -Version $env:RELEASE_TAG
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.rid }}
+          path: artifacts/*.zip
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: packages
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          files: packages/*.zip

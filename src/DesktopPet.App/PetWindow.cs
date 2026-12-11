@@ -54,7 +54,7 @@ public sealed class PetWindow : Window
         var icon=new TrayIcon{ToolTipText="DesktopPet Monitor",Menu=menu,Icon=new WindowIcon(Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit/Idle/000.png"))};
         icon.Clicked+=(_,_)=>OpenSettings();TrayIcon.SetIcons(Application.Current!,[icon]);
     }
-    public void OpenSettings(){if(settings is null){settings=new(vm,this);settings.Closed+=(_,_)=>settings=null;}settings.Show();settings.Activate();}
+    public void OpenSettings(){if(settings is null){settings=new(vm,this);settings.Closed+=(_,_)=>{settings=null;Topmost=vm.Settings.Topmost;};}Topmost=false;settings.Show();settings.Activate();}
     public void Apply()
     {
         SettingsStore.Normalize(vm.Settings);Topmost=vm.Settings.Topmost;Opacity=vm.Settings.Opacity;
@@ -69,8 +69,8 @@ public sealed class PetWindow : Window
     public void ReloadPet()
     {
         pet.Source=null;foreach(var b in frames.Values.SelectMany(x=>x))b.Dispose();frames.Clear();
-        var path=vm.Settings.PetDirectory;
-        try{Load(path);}catch(Exception e){vm.Store.Log("Pet fallback: "+e.GetType().Name);Load(Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit"));}
+        var path=string.IsNullOrWhiteSpace(vm.Settings.PetDirectory)?Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit"):vm.Settings.PetDirectory;
+        try{Load(path);}catch(Exception e){vm.Store.Log("Pet fallback: "+e.GetType().Name);foreach(var b in frames.Values.SelectMany(x=>x))b.Dispose();frames.Clear();Load(Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit"));}
         vm.Store.Log("Pet decoded");SetState(PetState.Idle,true);Apply();vm.Store.Log("Pet applied");
         void Load(string dir)
         {

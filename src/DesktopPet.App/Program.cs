@@ -3,5 +3,21 @@ namespace DesktopPet.App;
 internal static class EntryPoint
 {
     [STAThread]
-    public static void Main(string[] args) => AppBuilder.Configure<PetApplication>().UsePlatformDetect().LogToTrace().StartWithClassicDesktopLifetime(args);
+    public static void Main(string[] args)
+    {
+        if(args.Contains("--self-test"))
+        {
+            var sampler=new DesktopPet.Infrastructure.SystemMetrics();sampler.SampleAsync(CancellationToken.None).GetAwaiter().GetResult();Thread.Sleep(300);
+            var sample=sampler.SampleAsync(CancellationToken.None).GetAwaiter().GetResult();
+            if(sample["cpu"].Value is null||sample["memory"].Value is null)Environment.Exit(2);
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(sample));return;
+        }
+        if(args.Contains("--probe-codex"))
+        {
+            var path=args.SkipWhile(x=>x!="--probe-codex").Skip(1).FirstOrDefault()??"codex";
+            var result=new DesktopPet.Infrastructure.CodexUsageProvider(()=>path).GetUsageAsync(CancellationToken.None).GetAwaiter().GetResult();
+            Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(result));return;
+        }
+        AppBuilder.Configure<PetApplication>().UsePlatformDetect().LogToTrace().StartWithClassicDesktopLifetime(args);
+    }
 }
