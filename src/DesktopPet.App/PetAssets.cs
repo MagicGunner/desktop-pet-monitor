@@ -22,13 +22,14 @@ public sealed class PetAssets : IDisposable
                 foreach(var file in spec.Frames.Select(f=>PetLibrary.SafePath(directory,f)).Where(File.Exists))
                 {
                     if(decoded.TryGetValue(file,out var existing)){list.Add(existing);continue;}
-                    using var stream=File.OpenRead(file);int width;
-                    using(var codec=SkiaSharp.SKCodec.Create(stream))
+                    using var pixels=PngPreviewDecoder.Decode(file);
+                    var bitmap=new WriteableBitmap(new Avalonia.PixelSize(pixels.Width,pixels.Height),new Avalonia.Vector(96,96),Avalonia.Platform.PixelFormat.Rgba8888,Avalonia.Platform.AlphaFormat.Premul);
+                    using(var buffer=bitmap.Lock())
                     {
-                        if(codec is null||codec.Info.Width>4096||codec.Info.Height>4096||codec.Info.Width<=0||codec.Info.Height<=0)throw new InvalidDataException("Image dimensions exceed 4096 pixels");
-                        width=Math.Min(256,codec.Info.Width);
+                        var bytes=pixels.Bytes;
+                        for(var y=0;y<pixels.Height;y++)System.Runtime.InteropServices.Marshal.Copy(bytes,y*pixels.RowBytes,buffer.Address+y*buffer.RowBytes,pixels.Width*4);
                     }
-                    using var decode=File.OpenRead(file);var bitmap=Bitmap.DecodeToWidth(decode,width);list.Add(bitmap);decoded[file]=bitmap;
+                    list.Add(bitmap);decoded[file]=bitmap;
                 }
             }
             if(!assets.Frames.Values.Any(x=>x.Count>0))throw new InvalidDataException("No decodable frames");

@@ -81,6 +81,11 @@ public sealed class AnimationTests : IDisposable
         await Service.ImportFramesAsync([Png("a.png")],"Good");var broken=Path.Combine(root,"data","pets","broken");Directory.CreateDirectory(broken);File.WriteAllText(Path.Combine(broken,"pet.json"),"""{"schemaVersion":9}""");
         Assert.Single(await Service.ListAsync());
     }
+    [Theory][InlineData(1,4096)][InlineData(256,4096)][InlineData(4096,1)][InlineData(512,512)]
+    public void PreviewDecodeBoundsBothEdgesAndRetainsTransparency(int width,int height)
+    {
+        using var pixels=PngPreviewDecoder.Decode(Png("tall.png",width,height));Assert.InRange(pixels.Width,1,256);Assert.InRange(pixels.Height,1,256);Assert.InRange(pixels.GetPixel(0,0).Alpha,90,110);
+    }
     [Fact] public async Task FailedReplacementAndInvalidSettingsKeepPreviousFiles()
     {
         var resource=await Service.ImportFramesAsync([Png("a.png")],"Good");var before=File.ReadAllText(Path.Combine(resource.Directory,"pet.json"));
