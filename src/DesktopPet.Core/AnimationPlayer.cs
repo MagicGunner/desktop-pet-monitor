@@ -38,13 +38,29 @@ public sealed class AnimationPlayer
     public void Resume()=>IsPaused=false;
     public void Restart(){FrameIndex=0;frameRemainder=0;IsPaused=false;}
     public void Seek(int frame){FrameIndex=Math.Clamp(frame,0,Math.Max(0,(Current?.Frames.Count??1)-1));frameRemainder=0;IsPaused=true;}
-    public void Advance(TimeSpan elapsed)
+    public TimeSpan RenderInterval(int limit)
     {
-        if(IsPaused || Current is not { Frames.Count: > 0 } spec || elapsed<=TimeSpan.Zero)return;
+        var maximum=Math.Clamp(limit,1,60);
+        var minimum=Math.Min(4,maximum);
+        // A little scheduling headroom lets the dispatcher present a frame before
+        // the next one is due, while keeping the configured rendering cap.
+        var rate=Current is {Frames.Count:>1} spec
+            ? Math.Clamp(EffectiveFps(spec)*1.25,minimum,maximum)
+            : minimum;
+        return TimeSpan.FromSeconds(1/rate);
+    }
+
+    double EffectiveFps(AnimationSpec spec)
+    {
         var fps=double.IsFinite(spec.Fps)?Math.Clamp(spec.Fps,1,60):8;
         var speed=double.IsFinite(Speed)?Math.Clamp(Speed,.1,4):1;
         var actionSpeed=double.IsFinite(spec.Speed)?Math.Clamp(spec.Speed,.1,4):1;
-        frameRemainder+=Math.Min(elapsed.TotalSeconds,3600)*fps*speed*actionSpeed;
+        return fps*speed*actionSpeed;
+    }
+    public void Advance(TimeSpan elapsed)
+    {
+        if(IsPaused || Current is not { Frames.Count: > 0 } spec || elapsed<=TimeSpan.Zero)return;
+        frameRemainder+=Math.Min(elapsed.TotalSeconds,3600)*EffectiveFps(spec);
         var steps=(long)Math.Floor(frameRemainder);frameRemainder-=steps;
         if(steps==0)return;
         var index=FrameIndex+steps;

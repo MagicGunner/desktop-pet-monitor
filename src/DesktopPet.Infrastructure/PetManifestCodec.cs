@@ -27,6 +27,8 @@ public static class PetManifestCodec
                     if(!Has("fps"))spec.Fps=manifest.DefaultFps;
                     if(!Has("priority"))spec.Priority=DefaultPriority(action.Name);
                 }
+            if(manifest.Actions is {Count:0}&&Property(doc.RootElement,"states") is {} states)
+                ReadLegacy(directory,doc.RootElement,states,manifest);
         }
         else
         {
@@ -44,13 +46,111 @@ public static class PetManifestCodec
         {
             if(spec.Frames.Count==0&&!string.IsNullOrEmpty(spec.FrameDirectory))
             {
-                var sub=PetLibrary.SafePath(directory,spec.FrameDirectory);
+                var sub=FindActionDirectory(directory,spec.FrameDirectory);
                 if(Directory.Exists(sub))spec.Frames=PngFiles(sub).Select(f=>Path.GetRelativePath(directory,f)).ToList();
             }
             foreach(var frame in spec.Frames!)ValidateFramePath(directory,frame);
         }
         if(manifest.Actions.Values.Sum(a=>a.Frames.Count)>512)throw new InvalidDataException("Maximum 512 frame references per character");
         return manifest;
+    }
+    static void ReadLegacy(string directory,JsonElement root,JsonElement states,PetManifest manifest)
+    {
+        if(states.ValueKind!=JsonValueKind.Object)
+            throw new InvalidDataException("Legacy pet.json: states must be an object");
+        if(Property(root,"canvasSize") is {} canvas)
+        {
+            if(canvas.ValueKind==JsonValueKind.Number)
+                manifest.Width=manifest.Height=ReadNumber(canvas,"canvasSize");
+            else
+                (manifest.Width,manifest.Height)=ReadPair(canvas,"width","height","canvasSize");
+        }
+        if(Property(root,"anchor") is {} anchor)
+        {
+            var pair=anchor.ValueKind==JsonValueKind.String?anchor.GetString()?.Trim().Replace('_','-').ToLowerInvariant() switch
+            {
+                "center"=>(.5,.5),
+                "bottom" or "bottom-center" or "bottomcenter"=>(.5,1d),
+                "top" or "top-center" or "topcenter"=>(.5,0d),
+                _=>throw new InvalidDataException("Legacy pet.json: unknown anchor"),
+            }:ReadPair(anchor,"x","y","anchor");
+            (manifest.AnchorX,manifest.AnchorY)=pair;
+        }
+        if(Property(root,"offset") is {} offset)
+            (manifest.OffsetX,manifest.OffsetY)=ReadPair(offset,"x","y","offset");
+
+        foreach(var state in states.EnumerateObject())
+        {
+            if(state.Value.ValueKind!=JsonValueKind.Object)
+                throw new InvalidDataException($"Legacy action {state.Name} must be an object");
+            var source=state.Value;
+            var spec=JsonSerializer.Deserialize<LegacyAnimation>(source,SettingsStore.Json)!;
+            var relative=spec.FrameDirectory??spec.Directory??spec.Folder??state.Name;
+            var actionDirectory=FindActionDirectory(directory,relative);
+            if(!Directory.Exists(actionDirectory))
+                throw new InvalidDataException($"Legacy action {state.Name}: frame directory is missing ({relative})");
+            var files=PngFiles(actionDirectory).Select(p=>Path.GetRelativePath(directory,p)).ToList();
+            if(spec.Frames is int expected&&files.Count!=expected)
+                throw new InvalidDataException($"Legacy action {state.Name}: expected {expected} PNG frames, found {files.Count}");
+            if(files.Count==0)throw new InvalidDataException($"Legacy action {state.Name}: no PNG frames");
+            var action=new AnimationSpec
+            {
+                FrameDirectory=Path.GetRelativePath(directory,actionDirectory),
+                Frames=files,
+                Fps=spec.Fps??manifest.DefaultFps,
+                Loop=spec.Loop,
+                Scale=spec.Scale,
+                Speed=spec.Speed,
+                OffsetX=spec.OffsetX,
+                OffsetY=spec.OffsetY,
+                Priority=spec.Priority??DefaultPriority(state.Name),
+            };
+            if(Property(source,"offset") is {} actionOffset)
+                (action.OffsetX,action.OffsetY)=ReadPair(actionOffset,"x","y",$"{state.Name}.offset");
+            manifest.Actions.Add(state.Name,action);
+        }
+    }
+
+    static string FindActionDirectory(string directory,string relative)
+    {
+        var full=PetLibrary.SafePath(directory,relative);
+        if(Directory.Exists(full))return full;
+        var parent=Path.GetDirectoryName(full)!;
+        if(!Directory.Exists(parent))return full;
+        var matches=Directory.EnumerateDirectories(parent)
+            .Where(d=>Path.GetFileName(d).Equals(Path.GetFileName(full),StringComparison.OrdinalIgnoreCase)).Take(2).ToArray();
+        if(matches.Length>1)throw new InvalidDataException($"Ambiguous action directory: {relative}");
+        return matches.Length==1?PetLibrary.SafePath(directory,Path.GetRelativePath(directory,matches[0])):full;
+    }
+
+    static JsonElement? Property(JsonElement root,string name)
+    {
+        if(root.ValueKind!=JsonValueKind.Object)return null;
+        foreach(var property in root.EnumerateObject())
+            if(property.Name.Equals(name,StringComparison.OrdinalIgnoreCase))return property.Value;
+        return null;
+    }
+    static double ReadNumber(JsonElement? value,string name) =>
+        value is {ValueKind:JsonValueKind.Number} n&&n.TryGetDouble(out var result)&&double.IsFinite(result)
+            ? result:throw new InvalidDataException($"Legacy pet.json: {name} must be a finite number");
+    static (double,double) ReadPair(JsonElement value,string first,string second,string name) =>
+        value.ValueKind==JsonValueKind.Array&&value.GetArrayLength()==2
+            ? (ReadNumber(value[0],name),ReadNumber(value[1],name))
+            : (ReadNumber(Property(value,first),name+"."+first),ReadNumber(Property(value,second),name+"."+second));
+
+    sealed class LegacyAnimation
+    {
+        public string? FrameDirectory {get;set;}
+        public string? Directory {get;set;}
+        public string? Folder {get;set;}
+        public int? Frames {get;set;}
+        public double? Fps {get;set;}
+        public bool Loop {get;set;}=true;
+        public double Scale {get;set;}=1;
+        public double Speed {get;set;}=1;
+        public double OffsetX {get;set;}
+        public double OffsetY {get;set;}
+        public int? Priority {get;set;}
     }
     public static IEnumerable<string> PngFiles(string directory)=>Directory.GetFiles(directory).Where(f=>Path.GetExtension(f).Equals(".png",StringComparison.OrdinalIgnoreCase)).Order(NaturalFileComparer.Instance);
     public static string CanonicalAction(string action)=>Enum.TryParse<PetState>(action,true,out var state)?state.ToString():action;
@@ -74,6 +174,7 @@ public static class PetManifestCodec
         ValidateNumber(m.DefaultFps,1,60,"Default FPS");ValidateNumber(m.DefaultScale,.1,4,"Default scale");
         ValidateNumber(m.Width,1,4096,"Canvas width");ValidateNumber(m.Height,1,4096,"Canvas height");
         ValidateNumber(m.OffsetX,-2048,2048,"Offset X");ValidateNumber(m.OffsetY,-2048,2048,"Offset Y");
+        ValidateNumber(m.AnchorX,0,1,"Anchor X");ValidateNumber(m.AnchorY,0,1,"Anchor Y");
     }
     static void ValidateNumber(double value,double min,double max,string label){if(!double.IsFinite(value)||value<min||value>max)throw new InvalidDataException($"{label} must be {min}–{max}");}
     public static string ValidateFramePath(string directory,string frame)

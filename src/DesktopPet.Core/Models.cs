@@ -27,9 +27,11 @@ public sealed class PetManifest
     public double Height { get; set; } = 180;
     public double OffsetX { get; set; }
     public double OffsetY { get; set; }
+    public double AnchorX { get; set; } = .5;
+    public double AnchorY { get; set; } = .5;
     public Dictionary<string, AnimationSpec> Actions { get; set; } = [];
 }
-public enum WidgetKind { Value, Percent, Progress, Sparkline, Countdown, Status }
+public enum WidgetKind { Value, Percent, Progress, Sparkline, Countdown, Status, QuotaRing }
 public sealed class WidgetConfig
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -43,6 +45,15 @@ public sealed class WidgetConfig
     public string Color { get; set; } = "#7BD3CF";
     public string Format { get; set; } = "0.0";
     public int RefreshSeconds { get; set; } = 1;
+    public QuotaRingMode RingMode { get; set; }
+    public string? QuotaGroupId { get; set; }
+    public bool ShowRemainingPercent { get; set; } = true;
+    public bool ShowResetCountdown { get; set; } = true;
+    public bool ShowProviderName { get; set; } = true;
+    public bool ShowModelGroup { get; set; } = true;
+    public double GaugeSize { get; set; } = 132;
+    public double GaugeThickness { get; set; } = 9;
+    public double WarningThreshold { get; set; } = 10;
     public override string ToString() => $"{Name} · {Metric} · {Kind}";
 }
 public sealed class RuleConfig
@@ -71,11 +82,16 @@ public sealed class AppSettings
     public bool ClickThrough { get; set; }
     public bool PanelVisible { get; set; } = true;
     public bool PanelLeft { get; set; }
+    public bool PanelOnHover { get; set; } = true;
+    public bool PanelPinned { get; set; }
+    public int PanelHideMilliseconds { get; set; } = 500;
+    public int PanelWidth { get; set; } = 320;
     public bool CompactMode { get; set; }
     public bool LightTheme { get; set; }
     public string Language { get; set; } = "zh";
     public int SampleSeconds { get; set; } = 1;
     public int AiSeconds { get; set; } = 60;
+    public bool RefreshAiInBackground { get; set; } = true;
     public string CodexPath { get; set; } = "codex";
     public bool CodexEnabled { get; set; }
     public bool AntigravityEnabled { get; set; }
@@ -88,10 +104,20 @@ public sealed class AppSettings
     public List<WidgetConfig> Widgets { get; set; } = Defaults();
     public Dictionary<string,List<WidgetConfig>> Presets { get; set; } = [];
     public List<RuleConfig> Rules { get; set; } = [new(), new() { Metric="codex.primary", Threshold=10, Below=true, DurationSeconds=0, Priority=20, State=PetState.Warning }];
-    public static List<WidgetConfig> Defaults() => [new(), new() {Metric="memory",Name="Memory",Kind=WidgetKind.Progress},new(){Metric="clock",Name="Time",Kind=WidgetKind.Status}];
+    public static List<WidgetConfig> Defaults() =>
+    [
+        new(), new() { Metric="memory", Name="Memory", Kind=WidgetKind.Progress },
+        new() { Metric="codex.quota", Name="Codex", Kind=WidgetKind.QuotaRing, Width=380 },
+        new() { Metric="antigravity.quota", Name="Antigravity", Kind=WidgetKind.QuotaRing, Width=380 },
+        new() { Metric="clock", Name="Time", Kind=WidgetKind.Status },
+    ];
 }
 public sealed record MetricValue(double? Value, string Unit = "", string? Status = null, DateTimeOffset? ResetAt = null);
-public sealed record AiUsageSnapshot(string ProviderId, DateTimeOffset UpdatedAt, string Status, IReadOnlyDictionary<string,MetricValue> Metrics);
+public sealed record AiUsageSnapshot(string ProviderId, DateTimeOffset UpdatedAt, string Status, IReadOnlyDictionary<string,MetricValue> Metrics)
+{
+    public IReadOnlyList<QuotaWindow> Windows { get; init; } = [];
+    public QuotaStatus QueryStatus { get; init; } = QuotaStatus.NotFetched;
+}
 public interface IAiUsageProvider
 {
     string ProviderId { get; }
@@ -103,6 +129,7 @@ public sealed class RuleEngine
     private readonly Dictionary<RuleConfig,DateTimeOffset> since = [];
     private readonly HashSet<RuleConfig> notified = [];
     public void Reset(){since.Clear();notified.Clear();}
+    public void Remove(RuleConfig rule){since.Remove(rule);notified.Remove(rule);}
     public (PetState State, bool Notify) Evaluate(IEnumerable<RuleConfig> rules, IReadOnlyDictionary<string,MetricValue> metrics, DateTimeOffset now)
     {
         RuleConfig? winner=null;

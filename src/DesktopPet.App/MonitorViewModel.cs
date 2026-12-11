@@ -18,15 +18,16 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     readonly IReadOnlyList<IAiUsageProvider> providers;
     readonly CancellationTokenSource stop=new();
     readonly RuleEngine rules=new();
-    readonly SemaphoreSlim aiGate=new(1,1);
+    readonly Dictionary<string, DateTimeOffset> lastAttempt = new();
+    readonly Dictionary<string, Task> currentQueries = new();
     public event Action? Updated;
     public event Action<PetState,bool>? StateChanged;
     public string AiStatus {get;private set;}="未配置 / Not configured";
     public string AntigravityStatus {get;private set;}="未配置 / Not configured";
-    public string[] MetricIds=>new[]{"cpu","memory","memory.used","memory.total","network.up","network.down","clock","gpu","cpu.temp","gpu.temp","codex.primary","codex.secondary","antigravity.status","antigravity.gemini-weekly","antigravity.gemini-5h","antigravity.3p-weekly","antigravity.3p-5h"}.Concat(Metrics.Keys).Distinct().ToArray();
+    public string[] MetricIds=>new[]{"cpu","memory","memory.used","memory.total","network.up","network.down","clock","gpu","cpu.temp","gpu.temp","codex.quota","antigravity.quota","codex.primary","codex.secondary","antigravity.status","antigravity.gemini-weekly","antigravity.gemini-5h","antigravity.3p-weekly","antigravity.3p-5h"}.Concat(Metrics.Keys).Distinct().ToArray();
     public MonitorViewModel(SettingsStore store,PetLibrary library,ISystemMetrics sampler,AppSettings settings,IEnumerable<IAiUsageProvider> providers)
     {Store=store;Library=library;this.sampler=sampler;Settings=settings;this.providers=providers.ToArray();PetEditor=new(this);}
-    public void Start(){ _=Task.Run(SampleLoop);_=Task.Run(AiLoop); }
+    public void Start(){ _=Task.Run(SampleLoop);_=AiLoop(); }
     async Task SampleLoop()
     {
         try
@@ -37,7 +38,7 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
                 try{values=await sampler.SampleAsync(stop.Token);}catch(Exception e) when(e is not OperationCanceledException){Store.Log("Sampler retry: "+e.GetType().Name);await Task.Delay(TimeSpan.FromSeconds(Settings.SampleSeconds),stop.Token);continue;}
                 await Dispatcher.UIThread.InvokeAsync(()=>{
                     foreach(var (key,value) in values) {Metrics[key]=value;if(value.Value is double n){if(!History.TryGetValue(key,out var q))History[key]=q=new();q.Enqueue(n);while(q.Count>60)q.Dequeue();}}
-                    if(Settings.RulesEnabled){var r=rules.Evaluate(Settings.Rules,Metrics,DateTimeOffset.Now);StateChanged?.Invoke(r.State,r.Notify);}
+                    if(Settings.RulesEnabled){var now=DateTimeOffset.UtcNow;var r=rules.Evaluate(Settings.Rules,Metrics,now);StateChanged?.Invoke(HasLowQuota(now)?PetState.Warning:r.State,r.Notify);}
                     else{rules.Reset();StateChanged?.Invoke(PetState.Idle,false);}
                     Updated?.Invoke();
                 });
@@ -48,30 +49,165 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     }
     async Task AiLoop()
     {
-        try {while(!stop.IsCancellationRequested){await RefreshAi();await Task.Delay(TimeSpan.FromSeconds(Settings.AiSeconds),stop.Token);}}catch(OperationCanceledException){}
-    }
-    public async Task RefreshAi()
-    {
-        if(!await aiGate.WaitAsync(0,stop.Token))return;
         try
         {
-            foreach(var provider in providers)
+            using var tick = new PeriodicTimer(TimeSpan.FromSeconds(1));
+            do
             {
-            await Dispatcher.UIThread.InvokeAsync(()=>{AiRefreshing.Add(provider.ProviderId);Updated?.Invoke();});
-            AiUsageSnapshot snapshot;
-            try { var disabled=provider.ProviderId=="codex"&&!Settings.CodexEnabled||provider.ProviderId=="antigravity"&&!Settings.AntigravityEnabled;snapshot=disabled?new(provider.ProviderId,DateTimeOffset.Now,"未配置 / Not configured",new Dictionary<string,MetricValue>()):await provider.GetUsageAsync(stop.Token); }
-            catch(Exception e) when(e is not OperationCanceledException){snapshot=new(provider.ProviderId,DateTimeOffset.Now,"Unavailable",new Dictionary<string,MetricValue>());Store.Log(provider.ProviderId+": "+e.GetType().Name);}
-            await Dispatcher.UIThread.InvokeAsync(()=>{
-                AiRefreshing.Remove(provider.ProviderId);AiSnapshots[provider.ProviderId]=snapshot;
-                foreach(var key in Metrics.Keys.Where(k=>k.StartsWith(provider.ProviderId+".")).ToArray())Metrics.Remove(key);
-                foreach(var pair in snapshot.Metrics)Metrics[pair.Key]=pair.Value;
-                Metrics[provider.ProviderId+".status"]=new(null,"",snapshot.Status);
-                if(provider.ProviderId=="codex")AiStatus=$"{snapshot.Status} · {snapshot.UpdatedAt:HH:mm:ss}";
-                if(provider.ProviderId=="antigravity")AntigravityStatus=$"{snapshot.Status} · {snapshot.UpdatedAt:HH:mm:ss}";Updated?.Invoke();
-            });
+                if (Settings.RefreshAiInBackground) await RefreshAiIfDue();
             }
-        }finally{aiGate.Release();}
+            while (await tick.WaitForNextTickAsync(stop.Token));
+        }
+        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
     }
-    public void Save(){Store.Save(Settings);OnPropertyChanged(nameof(Settings));Updated?.Invoke();}
+
+    public bool IsProviderEnabled(string id) => id switch
+    {
+        "codex" => Settings.CodexEnabled,
+        "antigravity" => Settings.AntigravityEnabled,
+        _ => true,
+    };
+
+    public Task RefreshAi() => RefreshProviders(force: true);
+    public Task RefreshAiIfDue() => RefreshProviders(force: false);
+
+    async Task RefreshProviders(bool force)
+    {
+        if (stop.IsCancellationRequested) return;
+        await Task.WhenAll(providers.Select(provider => GetQuery(provider, force)));
+    }
+
+    Task GetQuery(IAiUsageProvider provider,bool force)
+    {
+        var id=provider.ProviderId;
+        if(currentQueries.TryGetValue(id,out var running))return running;
+        var completion=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        currentQueries.Add(id,completion.Task);
+        _=RunAsync();
+        return completion.Task;
+
+        async Task RunAsync()
+        {
+            try
+            {
+                await RefreshProvider(provider,force);
+                completion.TrySetResult();
+            }
+            catch(Exception e) { completion.TrySetException(e); }
+            finally { currentQueries.Remove(id); }
+        }
+    }
+
+    async Task RefreshProvider(IAiUsageProvider provider, bool force)
+    {
+        var id = provider.ProviderId;
+        // This entry point runs on the UI thread; claiming the slot precedes any await.
+        if (!IsProviderEnabled(id))
+        {
+            if (AiSnapshots.Remove(id))
+            {
+                lastAttempt.Remove(id);
+                ReplaceMetrics(id, new Dictionary<string, MetricValue>(), "未配置 / Not configured");
+                Updated?.Invoke();
+            }
+            return;
+        }
+
+        var now = DateTimeOffset.UtcNow;
+        if (!force && lastAttempt.TryGetValue(id, out var attempt) &&
+            now - attempt < TimeSpan.FromSeconds(Settings.AiSeconds)) return;
+        lastAttempt[id] = now;
+        AiRefreshing.Add(id);
+        try
+        {
+            Updated?.Invoke();
+            AiUsageSnapshot snapshot;
+            try { snapshot = await provider.GetUsageAsync(stop.Token); }
+            catch (OperationCanceledException) when (stop.IsCancellationRequested) { return; }
+            catch (Exception e)
+            {
+                Store.Log(id+": "+e.GetType().Name);
+                snapshot = new(id, DateTimeOffset.UtcNow, "Unavailable",new Dictionary<string, MetricValue>())
+                    { QueryStatus = QuotaStatus.Failed };
+            }
+            if (stop.IsCancellationRequested) return;
+            if (!IsProviderEnabled(id))
+            {
+                AiSnapshots.Remove(id);
+                lastAttempt.Remove(id);
+                ReplaceMetrics(id, new Dictionary<string, MetricValue>(), "未配置 / Not configured");
+                return;
+            }
+            var previous = AiSnapshots.GetValueOrDefault(id);
+            var windows = QuotaCache.Merge(previous?.Windows ?? [], snapshot.Windows, snapshot.QueryStatus);
+            AiSnapshots[id] = snapshot with { Windows = windows };
+            // Legacy metric IDs remain available for existing rules and widget layouts.
+            // Cached quota is displayed in the dedicated gauge, with its stale state.
+            ReplaceMetrics(id,snapshot.Metrics,snapshot.Status);
+            if(id=="codex")AiStatus=$"{snapshot.Status} · {snapshot.UpdatedAt:HH:mm:ss}";
+            if(id=="antigravity")AntigravityStatus=$"{snapshot.Status} · {snapshot.UpdatedAt:HH:mm:ss}";
+        }
+        finally
+        {
+            AiRefreshing.Remove(id);
+            if(!stop.IsCancellationRequested)Updated?.Invoke();
+        }
+    }
+
+    void ReplaceMetrics(string providerId,IReadOnlyDictionary<string,MetricValue> metrics,string status)
+    {
+        foreach(var key in Metrics.Keys.Where(k=>k.StartsWith(providerId+".",StringComparison.Ordinal)).ToArray())
+            Metrics.Remove(key);
+        foreach(var pair in metrics)Metrics[pair.Key]=pair.Value;
+        Metrics[providerId+".status"]=new(null,"",status);
+    }
+
+    public IReadOnlyList<QuotaWindow> QuotaWindows(string providerId, DateTimeOffset now)
+    {
+        if (!IsProviderEnabled(providerId) || !AiSnapshots.TryGetValue(providerId,out var snapshot)) return [];
+        var maxAge=TimeSpan.FromSeconds(Settings.AiSeconds*2);
+        return snapshot.Windows.Select(window=>window.At(now,maxAge)).ToArray();
+    }
+
+    public IReadOnlyList<QuotaWindow> QuotaWindows(WidgetConfig widget, DateTimeOffset now)
+    {
+        var id=widget.Metric.Split('.')[0];
+        var windows=QuotaWindows(id,now);
+        var group=widget.QuotaGroupId;
+        if(group is null&&!widget.Metric.EndsWith(".quota",StringComparison.Ordinal))
+            group=windows.FirstOrDefault(window=>
+                widget.Metric==$"{id}.{window.WindowId}"||
+                widget.Metric==$"{id}.{window.GroupId}.{window.WindowId}")?.GroupId;
+        return group is null?windows:windows.Where(w=>w.GroupId==group).ToArray();
+    }
+
+    bool HasLowQuota(DateTimeOffset now)
+    {
+        foreach(var widget in Settings.Widgets.Where(w=>w.Enabled&&w.Kind==WidgetKind.QuotaRing))
+        {
+            if(QuotaWindows(widget,now).Any(window=>window.Status==QuotaStatus.Available&&
+               window.RemainingPercent is double percent&&percent<widget.WarningThreshold))return true;
+        }
+        return false;
+    }
+
+    public void RemoveRule(RuleConfig rule)
+    {
+        Settings.Rules.Remove(rule);
+        rules.Remove(rule);
+    }
+    public void Save()
+    {
+        Store.Save(Settings);
+        foreach(var provider in providers.Where(p=>!IsProviderEnabled(p.ProviderId)))
+        {
+            var id=provider.ProviderId;
+            AiSnapshots.Remove(id);
+            lastAttempt.Remove(id);
+            ReplaceMetrics(id,new Dictionary<string,MetricValue>(),"未配置 / Not configured");
+        }
+        OnPropertyChanged(nameof(Settings));
+        Updated?.Invoke();
+    }
     public void Dispose(){stop.Cancel();}
 }

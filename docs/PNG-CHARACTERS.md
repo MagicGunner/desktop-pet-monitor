@@ -47,6 +47,13 @@ An action folder or multiple PNG files can also create a character. A ZIP may co
 
 Existing version 1 / unversioned manifests remain readable. Missing FPS uses `defaultFps`; absent priorities use the standard state priorities. Unknown future schema versions are rejected explicitly. State names are case-insensitive; custom action names are supported. An unavailable requested action falls back to configured fallback, then Idle, then the first usable action.
 
+The v0.3.0 importer also reads legacy `states` manifests with a numeric `frames` count. It reads
+`canvasSize` as a scalar, a width/height pair or an object, recognises `bottom_center` and
+normalized anchors, and finds matching action directories case-insensitively. The count is checked
+against the actual PNG files before copying. The importer saves schema 2 including the normalized
+anchor and playback settings in the new library entry. The original folder or ZIP is read-only
+during import. A frame-count mismatch names the affected action and reports both counts.
+
 ## Playback and editing
 
 - FPS 1–60; speed .1–4; action/default scale .1–4; offsets ±2048; priority 0–1000.
@@ -54,6 +61,9 @@ Existing version 1 / unversioned manifests remain readable. Missing FPS uses `de
 - Default priorities: Warning 100, Happy 70, Interaction 60, Working 40, Thinking 30, Walk 20, Sleep 5, Idle 0. Edit priorities per character/action.
 - Actual movement triggers Walk; lack of interaction with the pet triggers Sleep after the configured interval. Click triggers Interaction. Existing monitor rules can select AI-related states. External AI task start/finish events are not fabricated; providers currently supply quota, not task lifecycle events.
 - Preview supports play/pause/restart, action selection and paused single-frame inspection. Reordering and replacing frames is persisted. Selecting a character for preview does not activate it until Use/Activate is chosen.
+- In v0.3.0, the pet and open preview share immutable bitmap leases. The current action is decoded
+  on demand, with at most one small unused action retained per loaded character. Changing actions
+  keeps the previous visible frame until the next one is ready.
 - Imported characters are independent copies with unique IDs. Reimporting creates another character; it never overwrites an existing one. Bundled demo resources are read-only; import a copy to edit them.
 
 ## Storage and failure handling

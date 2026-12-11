@@ -33,6 +33,8 @@ public sealed class SettingsStore
         s.Speed=double.IsFinite(s.Speed)?Math.Clamp(s.Speed,.1,4):1;
         s.Fps=Math.Clamp(s.Fps,1,60); s.SampleSeconds=Math.Clamp(s.SampleSeconds,1,60); s.AiSeconds=Math.Clamp(s.AiSeconds,30,3600);
         s.SleepAfterSeconds=Math.Clamp(s.SleepAfterSeconds,10,86400);
+        s.PanelHideMilliseconds=Math.Clamp(s.PanelHideMilliseconds,100,5000);
+        s.PanelWidth=Math.Clamp(s.PanelWidth,240,380);
         s.Widgets??=[]; s.Presets??=[]; s.Rules??=[];
         s.Widgets.RemoveAll(w=>w is null);s.Rules.RemoveAll(r=>r is null);
         var ids=new HashSet<string>();foreach(var w in s.Widgets){if(string.IsNullOrWhiteSpace(w.Id)||!ids.Add(w.Id)){w.Id=Guid.NewGuid().ToString("N");ids.Add(w.Id);}w.Metric??="cpu";w.Name??="Metric";w.Color??="#7BD3CF";w.Format??="0.0";}
@@ -42,7 +44,18 @@ public sealed class SettingsStore
             var installed=OperatingSystem.IsWindows()?Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"agy","bin","agy.exe"):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),".local","bin","agy");
             if(File.Exists(installed))s.AntigravityPath=installed;
         }
-        foreach(var w in s.Widgets) { w.FontSize=Math.Clamp(w.FontSize,10,48); w.Width=Math.Clamp(w.Width,120,600);w.Height=double.IsFinite(w.Height)?Math.Clamp(w.Height,48,300):72; w.RefreshSeconds=Math.Clamp(w.RefreshSeconds,1,3600); }
+        foreach(var w in s.Widgets)
+        {
+            w.FontSize=double.IsFinite(w.FontSize)?Math.Clamp(w.FontSize,10,48):14;
+            w.Width=double.IsFinite(w.Width)?Math.Clamp(w.Width,120,600):220;
+            w.Height=double.IsFinite(w.Height)?Math.Clamp(w.Height,48,300):72;
+            w.RefreshSeconds=Math.Clamp(w.RefreshSeconds,1,3600);
+            w.GaugeSize=double.IsFinite(w.GaugeSize)?Math.Clamp(w.GaugeSize,64,220):132;
+            w.GaugeThickness=double.IsFinite(w.GaugeThickness)?Math.Clamp(w.GaugeThickness,3,24):9;
+            w.WarningThreshold=double.IsFinite(w.WarningThreshold)?Math.Clamp(w.WarningThreshold,0,100):10;
+            if(w.Kind==WidgetKind.Progress&&(w.Metric.StartsWith("codex.",StringComparison.Ordinal)||w.Metric.StartsWith("antigravity.",StringComparison.Ordinal)))
+                w.Kind=WidgetKind.QuotaRing;
+        }
     }
     public void Log(string message)
     {

@@ -68,7 +68,26 @@ public static class ProcessRunner
         using var timeout=CancellationTokenSource.CreateLinkedTokenSource(token); timeout.CancelAfter(TimeSpan.FromSeconds(10));
         var info=new ProcessStartInfo(executable){UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true,CreateNoWindow=true}; foreach(var a in args) info.ArgumentList.Add(a);
         using var p=Process.Start(info)??throw new IOException("Cannot start process");
-        try { var output=p.StandardOutput.ReadToEndAsync(timeout.Token); var error=p.StandardError.ReadToEndAsync(timeout.Token); await p.WaitForExitAsync(timeout.Token); var text=await output; await error; if(p.ExitCode!=0) throw new IOException("CLI returned "+p.ExitCode); return text; }
-        finally { if(!p.HasExited) {p.Kill(true); await p.WaitForExitAsync(CancellationToken.None);} }
+        try
+        {
+            var output=p.StandardOutput.ReadToEndAsync(timeout.Token);
+            var error=p.StandardError.ReadToEndAsync(timeout.Token);
+            await p.WaitForExitAsync(timeout.Token);
+            var text=await output;
+            var diagnostic=await error;
+            if(p.ExitCode!=0)
+            {
+                if(QuotaJson.IsLoginError(diagnostic)||QuotaJson.IsLoginError(text))throw new UnauthorizedAccessException();
+                throw new IOException("CLI returned "+p.ExitCode);
+            }
+            return text;
+        }
+        finally { await StopAsync(p); }
+    }
+    internal static async Task StopAsync(Process process)
+    {
+        try { if(!process.HasExited)process.Kill(entireProcessTree:true); }
+        catch(InvalidOperationException) when(process.HasExited) { }
+        await process.WaitForExitAsync();
     }
 }
