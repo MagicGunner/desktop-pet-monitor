@@ -27,6 +27,8 @@ public sealed class PetManifest
     public double Height { get; set; } = 180;
     public double OffsetX { get; set; }
     public double OffsetY { get; set; }
+    public double AnchorX { get; set; } = .5;
+    public double AnchorY { get; set; } = .5;
     public Dictionary<string, AnimationSpec> Actions { get; set; } = [];
 }
 public enum WidgetKind { Value, Percent, Progress, Sparkline, Countdown, Status, QuotaRing }

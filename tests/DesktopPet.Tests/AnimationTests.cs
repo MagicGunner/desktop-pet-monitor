@@ -61,6 +61,41 @@ public sealed class AnimationTests : IDisposable
         File.WriteAllText(Path.Combine(root,"input","pet.json"),"""{"schemaVersion":999,"actions":{"Idle":{"frames":["a.png"]}}}""");
         await Assert.ThrowsAsync<InvalidDataException>(()=>Service.ImportFolderAsync(Path.Combine(root,"input")));Assert.Empty(await Service.ListAsync());
     }
+    [Fact]
+    public async Task LegacyStatesMigratesWithoutRewritingSource()
+    {
+        Png("iDLE/10.png",10);Png("iDLE/2.png",2);Png("iDLE/1.png",1);Png("WORKING/0001.png");
+        var source=Path.Combine(root,"input");
+        var manifest=Path.Combine(source,"pet.json");
+        const string legacy="""
+        {"name":"Legacy PNG","canvasSize":{"width":512,"height":384},"anchor":[0.5,1],
+         "defaultScale":0.8,"defaultFps":11,"offset":{"x":-4,"y":9},
+         "states":{"idle":{"frames":3,"fps":18,"loop":false,"offsetX":6},"working":{"frames":1}}}
+        """;
+        File.WriteAllText(manifest,legacy);
+        var result=await Service.ImportFolderAsync(source);
+        Assert.Equal(legacy,File.ReadAllText(manifest));
+        Assert.Equal(2,result.Manifest.SchemaVersion);
+        Assert.Equal(512,result.Manifest.Width);Assert.Equal(384,result.Manifest.Height);
+        Assert.Equal(.8,result.Manifest.DefaultScale);Assert.Equal(1,result.Manifest.AnchorY);
+        Assert.Equal(-4,result.Manifest.OffsetX);Assert.Equal(9,result.Manifest.OffsetY);
+        var idle=result.Manifest.Actions["Idle"];
+        Assert.Equal(18,idle.Fps);Assert.False(idle.Loop);Assert.Equal(6,idle.OffsetX);
+        Assert.Equal(11,result.Manifest.Actions["Working"].Fps);
+        Assert.Equal(new[]{1,2,10},result.Frames["Idle"].Select(f=>f.Width));
+        var reloaded=await Service.LoadAsync(result.Directory);
+        Assert.Equal(1,reloaded.Manifest.AnchorY);
+    }
+    [Fact]
+    public async Task LegacyCountMismatchExplainsActionAndLeavesLibraryUntouched()
+    {
+        Png("idle/1.png");
+        var source=Path.Combine(root,"input");
+        File.WriteAllText(Path.Combine(source,"pet.json"),"""{"canvasSize":512,"states":{"idle":{"frames":2}}}""");
+        var error=await Assert.ThrowsAsync<InvalidDataException>(()=>Service.ImportFolderAsync(source));
+        Assert.Contains("idle: expected 2 PNG frames, found 1",error.Message);
+        Assert.Empty(await Service.ListAsync());
+    }
     static PetManifest Character()=>new(){Actions=new(StringComparer.OrdinalIgnoreCase){["Idle"]=new(){Frames=["1","2","3"],Fps=10,Priority=0},["Working"]=new(){Frames=["w1","w2"],Fps=10,Priority=40},["Interaction"]=new(){Frames=["i1","i2"],Fps=10,Priority=60},["Warning"]=new(){Frames=["x"],Priority=100}}};
     [Fact] public void PlaybackFpsSpeedPauseSeekLoopAndSingleShot()
     {
