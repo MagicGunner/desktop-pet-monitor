@@ -6,6 +6,9 @@ A configurable .NET 10 / Avalonia desktop companion for Windows and macOS.
 **v0.2.0 — PNG animation studio, Windows priority.** macOS-specific desktop behavior remains pending verification.
 See [acceptance](docs/ACCEPTANCE.md).
 
+The v0.3.0 candidate adds a pet-only default, a hover dashboard and AI quota rings.
+See the [candidate delivery record](docs/V0.3-DELIVERY.md) for verification and release status.
+
 ![Desktop companion](docs/screenshots/v0.2/main-pet.png)
 ![Settings](docs/screenshots/v0.2/settings-dark.png)
 ![Animation studio](docs/screenshots/v0.2/animation-studio.png)
@@ -26,6 +29,8 @@ system security. On managed devices, approval from the administrator may be need
 ## Usage / 使用
 
 - Drag the pet to move; right-click the pet or choose Settings from the tray/menu bar.
+- In v0.3.0, hover over the pet to open the dashboard. Move into the dashboard to keep it open,
+  or pin it. Settings → General changes the hiding delay, width, side and background quota polling.
 - Settings → Pets accepts character folders, ZIP packs, action folders and multiple PNG files.
   Preview immediately, edit FPS/loop/speed/scale/offset, reorder frames, replace/add/delete actions,
   then activate the character. Imported resources are independent copies. No recompilation is needed.
@@ -35,8 +40,9 @@ system security. On managed devices, approval from the administrator may be need
 - Settings → AI: enable Codex, supply the path to the official `codex` executable,
   sign in using the CLI separately, then Refresh now. Windows Store users may need
   to locate the executable bundled with their Codex installation.
-- Codex widgets `codex.primary` and `codex.secondary` show remaining percentage;
-  use Countdown visualization to show reset time. Unavailable is never replaced by zero.
+- The v0.3.0 `codex.quota` and `antigravity.quota` widgets show a ring for each model group.
+  A pair of 5-hour and weekly windows receives 120° and 240°. A single valid window uses all 360°.
+  The legacy Codex metric IDs remain available for numeric widgets and rules.
 - Antigravity: install the official `agy` CLI 1.5.22+, sign in separately, enable the
   provider and set the executable path. Windows default `LocalAppData/agy/bin/agy.exe`
   is detected when available. `agy usage --json` supplies Gemini and other-model
