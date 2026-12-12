@@ -9,6 +9,7 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     public SettingsStore Store {get;}
     public PetLibrary Library {get;}
     public AppSettings Settings {get;}
+    public AssistantViewModel Assistant {get;}
     public PetEditorViewModel PetEditor {get;}
     public Dictionary<string,MetricValue> Metrics {get;}=[];
     public Dictionary<string,Queue<double>> History {get;}=[];
@@ -26,8 +27,8 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     public string AntigravityStatus {get;private set;}="未配置 / Not configured";
     public string[] MetricIds=>new[]{"cpu","memory","memory.used","memory.total","network.up","network.down","clock","gpu","cpu.temp","gpu.temp","codex.quota","antigravity.quota","codex.primary","codex.secondary","antigravity.status","antigravity.gemini-weekly","antigravity.gemini-5h","antigravity.3p-weekly","antigravity.3p-5h"}.Concat(Metrics.Keys).Distinct().ToArray();
     public MonitorViewModel(SettingsStore store,PetLibrary library,ISystemMetrics sampler,AppSettings settings,IEnumerable<IAiUsageProvider> providers)
-    {Store=store;Library=library;this.sampler=sampler;Settings=settings;this.providers=providers.ToArray();PetEditor=new(this);}
-    public void Start(){ _=Task.Run(SampleLoop);_=AiLoop(); }
+    {Store=store;Library=library;this.sampler=sampler;Settings=settings;this.providers=providers.ToArray();PetEditor=new(this);Assistant=new(store);}
+    public void Start(){Assistant.Start(); _=Task.Run(SampleLoop);_=AiLoop(); }
     async Task SampleLoop()
     {
         try
@@ -209,5 +210,5 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Settings));
         Updated?.Invoke();
     }
-    public void Dispose(){stop.Cancel();}
+    public void Dispose(){Assistant.Dispose();stop.Cancel();}
 }

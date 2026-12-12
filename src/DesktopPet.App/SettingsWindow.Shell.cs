@@ -238,7 +238,7 @@ public sealed partial class SettingsWindow
         // Navigation pill bar
         var navPanel = new WrapPanel { Orientation = Orientation.Horizontal };
         navButtons.Clear();
-        foreach (var key in new[] { "General", "Pets", "Widgets", "AI", "Rules", "About" })
+        foreach (var key in new[] { "General", "Pets", "Widgets", "Email", "AI", "Rules", "About" })
         {
             var item = key;
             var label = key switch
@@ -246,6 +246,7 @@ public sealed partial class SettingsWindow
                 "General" => L("通用", key),
                 "Pets" => L("角色", key),
                 "Widgets" => L("面板", key),
+                "Email" => L("邮箱", key),
                 "Rules" => L("规则", key),
                 "About" => L("关于", key),
                 _ => key,
@@ -334,12 +335,15 @@ public sealed partial class SettingsWindow
         foreach (var close in cleanup) close();
         cleanup.Clear();
         currentPage = name;
+        saveEditor=null;
+        if(page.Parent is ScrollViewer host)host.Offset=default;
         foreach (var (key, b) in navButtons)
             b.Classes.Set("accent-active", key == name);
         page.Content = name switch
         {
             "Pets" => Pets(),
             "Widgets" => Widgets(),
+            "Email" => Email(),
             "AI" => Ai(),
             "Rules" => Rules(),
             "About" => About(),

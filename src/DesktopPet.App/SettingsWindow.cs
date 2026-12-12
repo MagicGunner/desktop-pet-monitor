@@ -11,6 +11,7 @@ public sealed partial class SettingsWindow : Window
 {
     readonly MonitorViewModel vm;
     readonly PetWindow pet;
+    Func<Task>? saveEditor;
     readonly TextBlock message = new() { TextWrapping = TextWrapping.Wrap };
 
     public SettingsWindow(MonitorViewModel vm, PetWindow pet)
@@ -106,6 +107,7 @@ public sealed partial class SettingsWindow : Window
     {
         try
         {
+            if(saveEditor!=null){await saveEditor();return;}
             if (vm.PetEditor.IsBusy)
             {
                 SetMessage(L("请等待当前资源操作完成", "Wait for the current resource operation"), MessageTone.Warning);
