@@ -94,13 +94,14 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
 
         async Task RunAsync()
         {
-            try
-            {
-                await RefreshProvider(provider);
-                completion.TrySetResult();
-            }
-            catch(Exception e) { completion.TrySetException(e); }
-            finally { currentQueries.Remove(id); }
+            Exception? error = null;
+            try { await RefreshProvider(provider); }
+            catch (Exception e) { error = e; }
+
+            // A caller may immediately refresh again as soon as its await resumes.
+            currentQueries.Remove(id);
+            if (error is null) completion.TrySetResult();
+            else completion.TrySetException(error);
         }
     }
 
