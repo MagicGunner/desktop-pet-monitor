@@ -1,12 +1,15 @@
-# DesktopPet Monitor v0.3.0
+# DesktopPet Monitor v0.4.0
 
-Move the pointer over the pet to open a compact monitoring dashboard. Move away to hide it or pin it from the toolbar. The transparent companion stays in place while the dashboard shows or hides.
+## 邮件助手与自定义提醒
 
-- Codex and Antigravity quota rings display 5-hour and weekly windows as 120° and 240° segments. A single available window uses the full ring. Each model group has its own readout and reset countdown.
-- Redesigned dashboard, Settings, Widgets, and PNG studio with light and dark themes, English and bilingual labels, and responsive layouts.
-- Shared PNG animation frames are decoded on demand. Older character packs with `states` and `canvasSize` can be imported directly. User character files are kept independently of app updates.
-- Settings preserves the configurable widget presets, rule editing, import and hot replacement workflows.
+- 新增 Gmail、Outlook / Microsoft 365、加密 IMAP 的只读收件箱同步。首次连接不提醒历史邮件，账号分别设置同步间隔、过滤和隐私模式。
+- 新增一次、每天、每周、每月、间隔和限定时段六类日程。可导出恢复，支持独立延后和错过提醒的补偿策略。
+- 通知中心统一处理邮件和提醒。新增桌宠动作回退、未读邮件、下次提醒和待处理提醒组件。隐藏桌宠后后台服务继续运行。
 
-Windows x64 and macOS ARM64 packages are self-contained. Both are unsigned and the macOS package is not notarized. macOS-specific desktop behavior remains pending manual verification.
+## Installation
 
-Windows verification included 50 automated tests, native dashboard checks, all settings pages, real official CLI reads, legacy ZIP migration, character-switching and preview cycles, and a 30-minute background run. See `docs/ACCEPTANCE.md` for results and scope.
+Extract the entire Windows x64 ZIP and run DesktopPet.App.exe. On Apple silicon, extract the macOS ARM64 ZIP and move DesktopPetMonitor.app to Applications. Both packages are self-contained and unsigned. The macOS app is not notarized.
+
+Email is opt-in. Configure a desktop OAuth client for Gmail or Microsoft, or an IMAP app password. Read [email setup](https://github.com/MagicGunner/desktop-pet-monitor/blob/v0.4.0/docs/EMAIL.md), [reminders](https://github.com/MagicGunner/desktop-pet-monitor/blob/v0.4.0/docs/REMINDERS.md) and [privacy](https://github.com/MagicGunner/desktop-pet-monitor/blob/v0.4.0/docs/PRIVACY.md).
+
+Windows native UI and automated Windows/macOS builds were tested with isolated data. Gmail and Graph used simulated HTTP. IMAP used a local TLS server. Live account sign-in, IMAP client link handling and manual macOS desktop acceptance remain unverified. No client registration, account or personal assets are bundled.

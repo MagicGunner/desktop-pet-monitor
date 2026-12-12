@@ -9,6 +9,11 @@ $out=Join-Path $root "artifacts/staging/$Version/$Rid"
 dotnet publish "$root/src/DesktopPet.App" -c Release -r $Rid --self-contained true -o $out
 if($LASTEXITCODE -ne 0){throw 'Publish failed'}
 Copy-Item "$root/LICENSE","$root/docs/DISTRIBUTION.md" $out
+$docs=New-Item -ItemType Directory -Force (Join-Path $out 'docs')
+Copy-Item "$root/README.md" $out
+foreach($name in 'EMAIL','REMINDERS','PRIVACY','RELEASE-NOTES','ACCEPTANCE'){
+    Copy-Item -LiteralPath "$root/docs/$name.md" -Destination $docs.FullName
+}
 $assets=Get-Content "$root/src/DesktopPet.App/obj/project.assets.json" -Raw | ConvertFrom-Json
 $packages=$assets.packageFolders.PSObject.Properties.Name | Select-Object -First 1
 foreach($library in $assets.libraries.PSObject.Properties){
