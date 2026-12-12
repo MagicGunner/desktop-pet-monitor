@@ -22,6 +22,7 @@ public sealed class QuotaGaugeView : StackPanel
 
     /// <summary>Optional tighter layout used inside the compact hover dashboard.</summary>
     public bool Compact { get; set; }
+    public bool FrameGroups { get; set; }
 
     public QuotaGaugeView()
     {
@@ -133,7 +134,7 @@ public sealed class QuotaGaugeView : StackPanel
         }
 
         emptyView.IsVisible = false;
-        var multiGroup = byGroup.Length > 1;
+        var multiGroup = FrameGroups || byGroup.Length > 1;
         foreach (var group in byGroup)
             groups[group.Key].Update(group.ToArray(), config, palette, english, now, Compact, multiGroup);
     }
@@ -530,7 +531,7 @@ public sealed class QuotaGaugeView : StackPanel
                 }
             }
 
-            // 2. Draw each segment's clockwise filled progress arc
+            // 2. Center the animated fill on the 12 or 6 o'clock axis.
             for (var i = 0; i < arcs.Count; i++)
             {
                 var arc = arcs[i];
@@ -540,10 +541,10 @@ public sealed class QuotaGaugeView : StackPanel
                 if (fill >= 359.95)
                     context.DrawEllipse(null, pen, center, radius, radius);
                 else
-                    DrawArc(context, center, radius, arc.Start, fill, pen);
+                    DrawArc(context, center, radius, arc.FillStart(fill), fill, pen);
             }
 
-            // 3. Draw crisp radial divider cuts at 12 o'clock (-90°) and 4 o'clock (+30°) for segmented 1/3 + 2/3 rings
+            // 3. Mirror the dividers at 10 and 2 o'clock.
             if (arcs.Count == 2)
             {
                 var divider = new Pen(palette.RingDivider, 2.5);

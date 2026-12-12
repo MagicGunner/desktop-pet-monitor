@@ -22,6 +22,8 @@ public sealed record QuotaWindow(
 public sealed record QuotaArc(QuotaWindow Window, double Start, double Span)
 {
     public double Fill => Window.HasValue ? Span * Window.RemainingPercent!.Value / 100 : 0;
+    // Use the instantaneous sweep during animation so both ends move together.
+    public double FillStart(double sweep) => Start + (Span - sweep) / 2;
 }
 
 public static class QuotaRing
@@ -32,10 +34,10 @@ public static class QuotaRing
         var shortWindow = windows.FirstOrDefault(w => w.DurationMinutes == 300 && w.HasValue && w.Status == QuotaStatus.Available);
         var week = windows.FirstOrDefault(w => w.DurationMinutes == 10080 && w.HasValue && w.Status == QuotaStatus.Available);
         if (mode != QuotaRingMode.FullRing && shortWindow is not null && week is not null)
-            return [new(shortWindow, -90, 120), new(week, 30, 240)];
+            return [new(shortWindow, -150, 120), new(week, -30, 240)];
         var main = windows.FirstOrDefault(w => w.HasValue && w.Status == QuotaStatus.Available)
             ?? windows.FirstOrDefault(w => w.HasValue) ?? windows[0];
-        return [new(main, -90, 360)];
+        return [new(main, -270, 360)];
     }
 }
 

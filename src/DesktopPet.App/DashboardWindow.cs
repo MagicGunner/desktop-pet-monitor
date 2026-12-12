@@ -182,7 +182,7 @@ public sealed class DashboardWindow : Window, IDisposable
         cards.Spacing = settings.CompactMode ? 5 : 7;
         cards.Children.Clear();
         widgets.Clear();
-        foreach (var config in settings.Widgets.Where(w => w.Enabled))
+        foreach (var config in QuotaWidgets.Visible(settings.Widgets))
         {
             var card = new WidgetCard(vm, config);
             widgets.Add(card);
@@ -307,7 +307,7 @@ public sealed class DashboardWindow : Window, IDisposable
 
             var title = new TextBlock
             {
-                Text = config.Name,
+                Text = QuotaWidgets.Title(config),
                 FontSize = compact ? 11 : 12,
                 FontWeight = FontWeight.Medium,
                 Foreground = palette.TextMuted,

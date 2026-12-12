@@ -198,9 +198,13 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
         var windows=QuotaWindows(id,now);
         var group=widget.QuotaGroupId;
         if(group is null&&!widget.Metric.EndsWith(".quota",StringComparison.Ordinal))
+        {
+            var family=QuotaWidgets.Family(widget.Metric);
             group=windows.FirstOrDefault(window=>
-                widget.Metric==$"{id}.{window.WindowId}"||
-                widget.Metric==$"{id}.{window.GroupId}.{window.WindowId}")?.GroupId;
+                family==QuotaWidgets.Family($"{id}.{window.WindowId}") ||
+                family==QuotaWidgets.Family($"{id}.{window.GroupId}.{window.WindowId}"))?.GroupId;
+            if(group is null)return [];
+        }
         return group is null?windows:windows.Where(w=>w.GroupId==group).ToArray();
     }
 

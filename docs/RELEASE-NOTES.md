@@ -1,15 +1,9 @@
-# DesktopPet Monitor v0.4.0
+# DesktopPet Monitor v0.4.1
 
-## 邮件助手与自定义提醒
+- AI 设置页、Widgets 预览和桌宠悬停面板统一使用左右对称的额度环。5h 居上占 120°，Weekly 居下占 240°。每段进度从中间向两侧展开，单一额度窗口使用完整 360°。
+- 升级后旧布局中的 AI 数字、百分比和进度条自动显示为圆环。重复项与同组时间窗口合并显示，原有组件、排序和告警规则保留。无需重建预设或重置配置。
+- 保留 v0.4.0 的邮件助手、提醒、桌宠动画和系统监控。截图使用本地演示数据。
 
-- 新增 Gmail、Outlook / Microsoft 365、加密 IMAP 的只读收件箱同步。首次连接不提醒历史邮件，账号分别设置同步间隔、过滤和隐私模式。
-- 新增一次、每天、每周、每月、间隔和限定时段六类日程。可导出恢复，支持独立延后和错过提醒的补偿策略。
-- 通知中心统一处理邮件和提醒。新增桌宠动作回退、未读邮件、下次提醒和待处理提醒组件。隐藏桌宠后后台服务继续运行。
+Quota rings now use mirrored progress on the same 120° / 240° tracks across settings, widget preview and hover. Existing numeric quota widgets automatically use the shared gauges.
 
-## Installation
-
-Extract the entire Windows x64 ZIP and run DesktopPet.App.exe. On Apple silicon, extract the macOS ARM64 ZIP and move DesktopPetMonitor.app to Applications. Both packages are self-contained and unsigned. The macOS app is not notarized.
-
-Email is opt-in. Configure a desktop OAuth client for Gmail or Microsoft, or an IMAP app password. Read [email setup](https://github.com/MagicGunner/desktop-pet-monitor/blob/v0.4.0/docs/EMAIL.md), [reminders](https://github.com/MagicGunner/desktop-pet-monitor/blob/v0.4.0/docs/REMINDERS.md) and [privacy](https://github.com/MagicGunner/desktop-pet-monitor/blob/v0.4.0/docs/PRIVACY.md).
-
-Windows native UI and automated Windows/macOS builds were tested with isolated data. Gmail and Graph used simulated HTTP. IMAP used a local TLS server. Live account sign-in, IMAP client link handling and manual macOS desktop acceptance remain unverified. No client registration, account or personal assets are bundled.
+Extract the complete ZIP. The Windows x64 and macOS ARM64 packages are self-contained and unsigned. macOS is not notarized. Manual macOS desktop verification remains pending.
