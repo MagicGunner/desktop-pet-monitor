@@ -10,7 +10,7 @@ using DesktopPet.Core;
 using DesktopPet.Infrastructure;
 
 namespace DesktopPet.App;
-public sealed class PetWindow : Window
+public sealed partial class PetWindow : Window
 {
     readonly MonitorViewModel vm;
     readonly Image pet=new(){Stretch=Stretch.Uniform};
@@ -76,7 +76,8 @@ public sealed class PetWindow : Window
             lastInteraction=DateTimeOffset.Now;
             var buttons=e.GetCurrentPoint(pet).Properties;
             if(buttons.IsRightButtonPressed){OpenSettings();return;}
-            SetState(PetState.Interaction);
+            manualUntil=DateTimeOffset.UtcNow.AddSeconds(1);
+            SetState(PetState.Interaction,true);
             if(!vm.Settings.Locked&&buttons.IsLeftButtonPressed)
             {
                 moveRequested=true;
@@ -109,6 +110,7 @@ public sealed class PetWindow : Window
         timer.Tick+=(_,_)=>Animate();timer.Interval=TimeSpan.FromSeconds(1d/vm.Settings.Fps);
         vm.StateChanged+=(s,notify)=>{SetState(s);if(notify)Notify(s);};
         vm.PetEditor.ActivePetChanged+=ReloadPet;
+        ConnectAssistant();
         vm.Store.Log("Building tray");BuildTray();vm.Store.Log("Tray ready");Opened+=(_,_)=>{vm.Store.Log("Window opened");opened=true;Apply();Position=new(vm.Settings.X,vm.Settings.Y);ClampPosition();timer.Start();vm.Start();};
         Closed+=(_,_)=>{closed=true;hideDashboard.Stop();dashboard.Dispose();timer.Stop();savePosition.Stop();sprite.Dispose();vm.Dispose();};
         Opened+=(_,_)=>ReloadPet();vm.Store.Log("Window constructor end");
@@ -119,6 +121,7 @@ public sealed class PetWindow : Window
         var menu=new NativeMenu();
         void Item(string name,Action action){var item=new NativeMenuItem(name);item.Click+=(_,_)=>action();menu.Add(item);}
         Item("设置 / Settings",OpenSettings);Item("显示 / Show",()=>{Show();vm.Settings.ClickThrough=false;Apply();});Item("隐藏 / Hide",Hide);
+        Item("通知 / Notifications",()=>{OpenSettings();settings?.ShowPage("Notifications");});
         Item("面板 / Panel",()=>{vm.Settings.PanelVisible=!vm.Settings.PanelVisible;Apply();vm.Save();});
         Item("退出 / Exit",()=>{vm.Save();(Application.Current!.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();});
         var icon=new TrayIcon{ToolTipText="DesktopPet Monitor",Menu=menu,Icon=new WindowIcon(Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit/Idle/000.png"))};
