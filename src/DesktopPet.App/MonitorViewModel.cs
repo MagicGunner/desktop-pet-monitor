@@ -19,7 +19,6 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     readonly IReadOnlyList<IAiUsageProvider> providers;
     readonly CancellationTokenSource stop=new();
     readonly RuleEngine rules=new();
-    readonly Dictionary<string, DateTimeOffset> lastAttempt = new();
     readonly Dictionary<string, Task> currentQueries = new();
     public event Action? Updated;
     public event Action<PetState,bool>? StateChanged;
@@ -50,7 +49,7 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
         values["reminders.next"]=new(null,ResetAt:ReminderScheduler.Earliest(data));
         return values;
     }
-    public void Start(){Assistant.Start(); _=Task.Run(SampleLoop);_=AiLoop(); }
+    public void Start(){Assistant.Start(); _=Task.Run(SampleLoop);}
     async Task SampleLoop()
     {
         try
@@ -70,20 +69,6 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
         }
         catch(OperationCanceledException){} catch(Exception e){Store.Log("Sampler: "+e.GetType().Name);}
     }
-    async Task AiLoop()
-    {
-        try
-        {
-            using var tick = new PeriodicTimer(TimeSpan.FromSeconds(1));
-            do
-            {
-                if (Settings.RefreshAiInBackground) await RefreshAiIfDue();
-            }
-            while (await tick.WaitForNextTickAsync(stop.Token));
-        }
-        catch (OperationCanceledException) when (stop.IsCancellationRequested) { }
-    }
-
     public bool IsProviderEnabled(string id) => id switch
     {
         "codex" => Settings.CodexEnabled,
@@ -91,16 +76,14 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
         _ => true,
     };
 
-    public Task RefreshAi() => RefreshProviders(force: true);
-    public Task RefreshAiIfDue() => RefreshProviders(force: false);
-
-    async Task RefreshProviders(bool force)
+    // Only explicit button clicks request quota. Startup and hover read the cache.
+    public async Task RefreshAi()
     {
         if (stop.IsCancellationRequested) return;
-        await Task.WhenAll(providers.Select(provider => GetQuery(provider, force)));
+        await Task.WhenAll(providers.Select(GetQuery));
     }
 
-    Task GetQuery(IAiUsageProvider provider,bool force)
+    Task GetQuery(IAiUsageProvider provider)
     {
         var id=provider.ProviderId;
         if(currentQueries.TryGetValue(id,out var running))return running;
@@ -111,17 +94,18 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
 
         async Task RunAsync()
         {
-            try
-            {
-                await RefreshProvider(provider,force);
-                completion.TrySetResult();
-            }
-            catch(Exception e) { completion.TrySetException(e); }
-            finally { currentQueries.Remove(id); }
+            Exception? error = null;
+            try { await RefreshProvider(provider); }
+            catch (Exception e) { error = e; }
+
+            // A caller may immediately refresh again as soon as its await resumes.
+            currentQueries.Remove(id);
+            if (error is null) completion.TrySetResult();
+            else completion.TrySetException(error);
         }
     }
 
-    async Task RefreshProvider(IAiUsageProvider provider, bool force)
+    async Task RefreshProvider(IAiUsageProvider provider)
     {
         var id = provider.ProviderId;
         // This entry point runs on the UI thread; claiming the slot precedes any await.
@@ -129,17 +113,12 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
         {
             if (AiSnapshots.Remove(id))
             {
-                lastAttempt.Remove(id);
                 ReplaceMetrics(id, new Dictionary<string, MetricValue>(), "未配置 / Not configured");
                 Updated?.Invoke();
             }
             return;
         }
 
-        var now = DateTimeOffset.UtcNow;
-        if (!force && lastAttempt.TryGetValue(id, out var attempt) &&
-            now - attempt < TimeSpan.FromSeconds(Settings.AiSeconds)) return;
-        lastAttempt[id] = now;
         AiRefreshing.Add(id);
         try
         {
@@ -157,7 +136,6 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
             if (!IsProviderEnabled(id))
             {
                 AiSnapshots.Remove(id);
-                lastAttempt.Remove(id);
                 ReplaceMetrics(id, new Dictionary<string, MetricValue>(), "未配置 / Not configured");
                 return;
             }
@@ -188,8 +166,8 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     public IReadOnlyList<QuotaWindow> QuotaWindows(string providerId, DateTimeOffset now)
     {
         if (!IsProviderEnabled(providerId) || !AiSnapshots.TryGetValue(providerId,out var snapshot)) return [];
-        var maxAge=TimeSpan.FromSeconds(Settings.AiSeconds*2);
-        return snapshot.Windows.Select(window=>window.At(now,maxAge)).ToArray();
+        // Manual samples remain visible until their actual reset. Never poll on expiry.
+        return snapshot.Windows.Select(window=>window.At(now,TimeSpan.MaxValue)).ToArray();
     }
 
     public IReadOnlyList<QuotaWindow> QuotaWindows(WidgetConfig widget, DateTimeOffset now)
@@ -230,7 +208,6 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
         {
             var id=provider.ProviderId;
             AiSnapshots.Remove(id);
-            lastAttempt.Remove(id);
             ReplaceMetrics(id,new Dictionary<string,MetricValue>(),"未配置 / Not configured");
         }
         OnPropertyChanged(nameof(Settings));

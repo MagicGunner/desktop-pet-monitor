@@ -41,7 +41,7 @@ public sealed partial class PetWindow : Window
     {
         this.vm=vm;DataContext=vm;vm.Store.Log("Window constructor begin");
         Title="DesktopPet Monitor";WindowDecorations=WindowDecorations.None;Background=Brushes.Transparent;
-        TransparencyLevelHint=[WindowTransparencyLevel.Transparent];CanResize=false;ShowInTaskbar=true;Width=480;Height=280;
+        TransparencyLevelHint=[WindowTransparencyLevel.Transparent];CanResize=false;ShowInTaskbar=false;Width=480;Height=280;
         sprite=new PetSprite(pet);
         Content=pet;
         dashboard=new DashboardWindow(vm, OpenSettings, TogglePin);
@@ -127,7 +127,19 @@ public sealed partial class PetWindow : Window
         var icon=new TrayIcon{ToolTipText="DesktopPet Monitor",Menu=menu,Icon=new WindowIcon(Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit/Idle/000.png"))};
         icon.Clicked+=(_,_)=>OpenSettings();TrayIcon.SetIcons(Application.Current!,[icon]);
     }
-    public void OpenSettings(){if(settings is null){settings=new(vm,this);settings.Closed+=(_,_)=>{settings=null;Topmost=vm.Settings.Topmost;dashboard.Topmost=Topmost;ShowDashboard();};}Topmost=false;dashboard.Topmost=false;settings.Show();settings.Activate();}
+    public void OpenSettings()
+    {
+        if(settings is null)
+        {
+            settings=new(vm,this);
+            settings.Closed+=(_,_)=>{settings=null;Topmost=vm.Settings.Topmost;dashboard.Topmost=Topmost;ShowDashboard();};
+        }
+        Topmost=false;
+        dashboard.Topmost=false;
+        if(settings.WindowState==WindowState.Minimized)settings.WindowState=WindowState.Normal;
+        settings.Show();
+        settings.Activate();
+    }
     public void Apply()
     {
         SettingsStore.Normalize(vm.Settings);Topmost=vm.Settings.Topmost&&settings?.IsVisible!=true;Opacity=vm.Settings.Opacity;
@@ -195,7 +207,7 @@ public sealed partial class PetWindow : Window
     internal async Task VerifyDashboardAsync(string? capturePath)
     {
         var s=vm.Settings;
-        var preferences=(s.PanelVisible,s.PanelOnHover,s.PanelPinned,s.PanelHideMilliseconds,s.RefreshAiInBackground);
+        var preferences=(s.PanelVisible,s.PanelOnHover,s.PanelPinned,s.PanelHideMilliseconds);
         var initialPosition=Position;
         verifyingDashboard=true;
         try
@@ -203,11 +215,12 @@ public sealed partial class PetWindow : Window
             s.PanelVisible=s.PanelOnHover=true;
             s.PanelPinned=false;
             s.PanelHideMilliseconds=350;
-            s.RefreshAiInBackground=false;
             dashboard.Hide();
             pointerOnPet=pointerOnDashboard=false;
             Apply();
             Check(!dashboard.IsVisible,"Dashboard must start hidden");
+            Check(!ShowInTaskbar && !dashboard.ShowInTaskbar && TrayIcon.GetIcons(Application.Current!)?.Count==1,
+                "Expected tray-only windows with exactly one tray icon");
             var petSize=ClientSize;
             var petPosition=Position;
             OnPetPointer(true);
@@ -242,7 +255,6 @@ public sealed partial class PetWindow : Window
             if(capturePath is not null)
             {
                 OnPetPointer(true);
-                await vm.RefreshAi();
                 await Task.Delay(1000);
                 dashboard.Capture(capturePath);
             }
@@ -251,7 +263,7 @@ public sealed partial class PetWindow : Window
         {
             dashboard.Hide();
             Position=initialPosition;
-            (s.PanelVisible,s.PanelOnHover,s.PanelPinned,s.PanelHideMilliseconds,s.RefreshAiInBackground)=preferences;
+            (s.PanelVisible,s.PanelOnHover,s.PanelPinned,s.PanelHideMilliseconds)=preferences;
             verifyingDashboard=false;
         }
         static void Check(bool condition,string message)

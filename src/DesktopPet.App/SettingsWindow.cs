@@ -19,6 +19,7 @@ public sealed partial class SettingsWindow : Window
         this.vm = vm;
         this.pet = pet;
         Title = "DesktopPet Monitor · Settings";
+        ShowInTaskbar = false;
         Width = 1120;
         Height = 820;
         MinWidth = 640;
@@ -195,7 +196,7 @@ public sealed partial class SettingsWindow : Window
             L("空间不足时自动切换至屏幕另一侧", "Automatically flips to the opposite side near screen edges"));
         Number(panel, L("移出隐藏延迟 (ms)", "Hide delay (ms)"), s.PanelHideMilliseconds, 100, 5000, v => s.PanelHideMilliseconds = (int)v, increment: 50);
         Number(panel, L("默认面板宽度 (px)", "Panel width (px)"), s.PanelWidth, 240, 380, v => s.PanelWidth = (int)v, increment: 10);
-        Toggle(panel, L("后台定期查询 AI 额度", "Poll AI quota in background"), s.RefreshAiInBackground, v => s.RefreshAiInBackground = v);
+        panel.Children.Add(Caption(L("悬停仅显示上次结果。点击面板右上角的刷新按钮查询 AI 额度。", "Hover shows cached quotas. Click Refresh in the panel to query AI usage.")));
 
         var interaction = Section(
             L("桌宠交互", "Interaction"),
@@ -342,7 +343,7 @@ public sealed partial class SettingsWindow : Window
 
     Control About()
     {
-        var version = typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3) ?? "0.4.1";
+        var version = typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3) ?? "0.4.2";
 
         var overview = Section(
             "DesktopPet Monitor",

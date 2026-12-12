@@ -90,8 +90,6 @@ public sealed class AppSettings
     public bool LightTheme { get; set; }
     public string Language { get; set; } = "zh";
     public int SampleSeconds { get; set; } = 1;
-    public int AiSeconds { get; set; } = 60;
-    public bool RefreshAiInBackground { get; set; } = true;
     public string CodexPath { get; set; } = "codex";
     public bool CodexEnabled { get; set; }
     public bool AntigravityEnabled { get; set; }

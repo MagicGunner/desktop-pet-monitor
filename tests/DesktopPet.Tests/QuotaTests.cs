@@ -113,7 +113,7 @@ public sealed class QuotaTests
     }
 
     [Fact]
-    public async Task HoverAndManualRequestsJoinOneProviderQueryAndThrottleAfterCompletion()
+    public async Task OnlyManualRequestsQueryAndOverlappingClicksShareOneRequest()
     {
         var directory=Path.Combine(Path.GetTempPath(),"DesktopPetQuota-"+Guid.NewGuid().ToString("N"));
         try
@@ -121,20 +121,49 @@ public sealed class QuotaTests
             var store=new SettingsStore(directory);
             var provider=new WaitingProvider();
             using var vm=new MonitorViewModel(store,new PetLibrary(store),new SystemMetrics(),new AppSettings{CodexEnabled=true},[provider]);
-            var hover=vm.RefreshAiIfDue();
+            Assert.Empty(vm.QuotaWindows("codex",Now));
+            Assert.Equal(0,provider.Calls);
+            var first=vm.RefreshAi();
             var manual=vm.RefreshAi();
             Assert.Equal(1,provider.Calls);
             Assert.False(manual.IsCompleted);
             Assert.Contains("codex",vm.AiRefreshing);
             provider.Complete.SetResult(new("codex",Now,"Connected",new Dictionary<string,MetricValue>())
-                {QueryStatus=QuotaStatus.Available,Windows=[Slot(300,60)]});
-            await Task.WhenAll(hover,manual);
-            await vm.RefreshAiIfDue();
+                {QueryStatus=QuotaStatus.Available,Windows=[Slot(300,60) with {ResetAt=Now.AddHours(1)}]});
+            await Task.WhenAll(first,manual);
+            Assert.Equal(QuotaStatus.Available,Assert.Single(vm.QuotaWindows("codex",Now.AddMinutes(30))).Status);
+            Assert.Equal(QuotaStatus.Stale,Assert.Single(vm.QuotaWindows("codex",Now.AddHours(1))).Status);
             Assert.Equal(1,provider.Calls);
             Assert.Empty(vm.AiRefreshing);
             Assert.Equal(60,Assert.Single(vm.AiSnapshots["codex"].Windows).RemainingPercent);
+            await vm.RefreshAi();
+            Assert.Equal(2,provider.Calls);
+            vm.Settings.CodexEnabled=false;
+            await vm.RefreshAi();
+            Assert.Equal(2,provider.Calls);
+            Assert.Empty(vm.AiSnapshots);
         }
         finally {if(Directory.Exists(directory))Directory.Delete(directory,true);}
+    }
+
+    [Fact]
+    public void LegacyPollingPreferencesAreIgnoredAndRemovedOnSave()
+    {
+        var root=Directory.CreateTempSubdirectory();
+        try
+        {
+            var store=new SettingsStore(root.FullName);
+            var path=Path.Combine(root.FullName,"settings.json");
+            File.WriteAllText(path,"""{"RefreshAiInBackground":true,"AiSeconds":30,"CodexEnabled":true,"SampleSeconds":7}""");
+            var settings=store.Load();
+            Assert.True(settings.CodexEnabled);
+            Assert.Equal(7,settings.SampleSeconds);
+            store.Save(settings);
+            var saved=File.ReadAllText(path);
+            Assert.DoesNotContain("RefreshAiInBackground",saved);
+            Assert.DoesNotContain("AiSeconds",saved);
+        }
+        finally{root.Delete(true);}
     }
 
     sealed class WaitingProvider : IAiUsageProvider

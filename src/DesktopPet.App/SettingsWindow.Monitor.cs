@@ -678,36 +678,17 @@ public sealed partial class SettingsWindow
     {
         var root = Column(12);
 
-        // Top polling toolbar card
         var controls = Section(
-            L("AI 额度查询", "AI quota polling"),
-            L("调用官方本地 CLI 获取真实额度；获取失败绝不显示虚假 0%", "Queries official local CLIs; failed queries never show fake 0%"));
-
-        var controlsGrid = ColumnsWithLimit(2,
-            new StackPanel
-            {
-                Spacing = 8,
-                Children =
-                {
-                    BuildInlineNumber(L("查询间隔 (秒)", "Polling interval (s)"), vm.Settings.AiSeconds, 30, 3600, v => vm.Settings.AiSeconds = (int)v, 10),
-                },
-            },
-            new StackPanel
-            {
-                Spacing = 8,
-                Children =
-                {
-                    BuildInlineToggle(L("后台定期查询 AI", "Poll AI in background"), vm.Settings.RefreshAiInBackground, v => vm.Settings.RefreshAiInBackground = v),
-                },
-            });
-        controls.Children.Add(controlsGrid);
-
+            L("手动刷新 AI 额度", "Manual quota refresh"),
+            L("仅在点击此处或悬停面板上的刷新按钮时查询。启动、悬停和后台运行都不会发起查询。",
+              "Click Refresh here or on the hover panel to query enabled providers. No startup or background requests."));
         var refreshBtn = AsyncButton("↻ " + L("立即刷新所有 AI 额度", "Refresh all AI quotas now"), async () =>
         {
             SetMessage(L("正在查询 AI 额度…", "Querying AI quotas…"), MessageTone.Working);
             await vm.RefreshAi();
             SetMessage(L("AI 额度刷新完成", "AI quota refresh finished"), MessageTone.Success);
         }, styleClass: "primary", stretch: false);
+        refreshBtn.Name = "RefreshAllQuotas";
         controls.Children.Add(refreshBtn);
         root.Children.Add(Card(controls));
 
@@ -891,19 +872,5 @@ public sealed partial class SettingsWindow
 
         root.Children.Add(ColumnsWithLimit(2, providers.ToArray()));
         return root;
-    }
-
-    Control BuildInlineNumber(string label, double value, double min, double max, Action<double> set, double increment)
-    {
-        var panel = Column(0);
-        Number(panel, label, value, min, max, set, increment);
-        return panel;
-    }
-
-    Control BuildInlineToggle(string label, bool value, Action<bool> set)
-    {
-        var panel = Column(0);
-        Toggle(panel, label, value, set);
-        return panel;
     }
 }
