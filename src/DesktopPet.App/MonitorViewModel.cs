@@ -27,7 +27,29 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     public string AntigravityStatus {get;private set;}="未配置 / Not configured";
     public string[] MetricIds=>new[]{"cpu","memory","memory.used","memory.total","network.up","network.down","clock","gpu","cpu.temp","gpu.temp","codex.quota","antigravity.quota","codex.primary","codex.secondary","antigravity.status","antigravity.gemini-weekly","antigravity.gemini-5h","antigravity.3p-weekly","antigravity.3p-5h"}.Concat(Metrics.Keys).Distinct().ToArray();
     public MonitorViewModel(SettingsStore store,PetLibrary library,ISystemMetrics sampler,AppSettings settings,IEnumerable<IAiUsageProvider> providers)
-    {Store=store;Library=library;this.sampler=sampler;Settings=settings;this.providers=providers.ToArray();PetEditor=new(this);Assistant=new(store);}
+    {Store=store;Library=library;this.sampler=sampler;Settings=settings;this.providers=providers.ToArray();PetEditor=new(this);Assistant=new(store);Assistant.Changed+=RefreshAssistant;RefreshAssistant();}
+    void RefreshAssistant()
+    {
+        foreach(var key in Metrics.Keys.Where(k=>k.StartsWith("mail.")).ToArray())Metrics.Remove(key);
+        foreach(var pair in AssistantMetrics(Assistant.Data))Metrics[pair.Key]=pair.Value;
+        Updated?.Invoke();
+    }
+    public static Dictionary<string,MetricValue> AssistantMetrics(AssistantData data)
+    {
+        Dictionary<string,MetricValue> values=[];
+        int? total=0;
+        foreach(var a in data.Accounts.Where(a=>a.Enabled))
+        {
+            var state=data.Mailboxes.GetValueOrDefault(a.Id);
+            var count=state?.Status==Connection.Connected?state.Unread:null;
+            total+=count;
+            values["mail."+a.Id]=new(count);
+        }
+        values["mail.unread"]=new(data.Accounts.Any(a=>a.Enabled)?total:null);
+        values["reminders.pending"]=new(data.History.Count(n=>n.Mail==null && n.Result==Resolution.Pending));
+        values["reminders.next"]=new(null,ResetAt:ReminderScheduler.Earliest(data));
+        return values;
+    }
     public void Start(){Assistant.Start(); _=Task.Run(SampleLoop);_=AiLoop(); }
     async Task SampleLoop()
     {
