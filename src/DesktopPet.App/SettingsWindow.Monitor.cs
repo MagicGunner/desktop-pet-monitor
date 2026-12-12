@@ -15,6 +15,13 @@ namespace DesktopPet.App;
 
 public sealed partial class SettingsWindow
 {
+    string MetricName(string metric)=>metric switch
+    {
+        "mail.unread"=>L("未读邮件","Unread emails"),
+        "reminders.next"=>L("下次提醒","Next reminder"),
+        "reminders.pending"=>L("待处理提醒","Pending reminders"),
+        _=>Assistant.Data.Accounts.FirstOrDefault(a=>"mail."+a.Id==metric)?.Address??metric
+    };
     string MetricText(WidgetConfig w, DateTimeOffset now)
     {
         vm.Metrics.TryGetValue(w.Metric, out var v);
@@ -51,6 +58,7 @@ public sealed partial class SettingsWindow
         var available = new ComboBox
         {
             ItemsSource = vm.MetricIds,
+            ItemTemplate = new FuncDataTemplate<string>((id,_)=>Text(MetricName(id))),
             SelectedIndex = 0,
             HorizontalAlignment = HorizontalAlignment.Stretch,
         };
@@ -346,6 +354,7 @@ public sealed partial class SettingsWindow
             var source = new ComboBox
             {
                 ItemsSource = vm.MetricIds,
+            ItemTemplate = new FuncDataTemplate<string>((id,_)=>Text(MetricName(id))),
                 SelectedItem = w.Metric,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
             };
@@ -367,6 +376,12 @@ public sealed partial class SettingsWindow
                     {
                         w.Kind = WidgetKind.QuotaRing;
                         kind.SelectedItem = WidgetKind.QuotaRing;
+                    }
+                    else if(metric.StartsWith("mail.") || metric.StartsWith("reminders."))
+                    {
+                        w.Kind=metric=="reminders.next"?WidgetKind.Countdown:WidgetKind.Value;
+                        kind.SelectedItem=w.Kind;
+                        w.Format="0";
                     }
                     BuildGaugeOptions(gaugeOptions, w, RebuildPreview);
                     RebuildPreview();
@@ -437,13 +452,16 @@ public sealed partial class SettingsWindow
             {
                 var defaultKind = id.EndsWith(".quota", StringComparison.Ordinal)
                     ? WidgetKind.QuotaRing
+                    : id=="reminders.next" ? WidgetKind.Countdown
+                    : id.StartsWith("mail.") || id=="reminders.pending" ? WidgetKind.Value
                     : id == "memory" ? WidgetKind.Progress
                     : id == "clock" ? WidgetKind.Status
                     : WidgetKind.Percent;
                 vm.Settings.Widgets.Add(new WidgetConfig
                 {
                     Metric = id,
-                    Name = id,
+                    Name = MetricName(id),
+                    Format = defaultKind==WidgetKind.Value?"0":"0.0",
                     Kind = defaultKind,
                     Width = defaultKind == WidgetKind.QuotaRing ? 320 : 220,
                 });

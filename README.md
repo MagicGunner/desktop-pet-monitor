@@ -3,8 +3,19 @@
 A configurable .NET 10 / Avalonia desktop companion for Windows and macOS.
 透明桌宠、本机性能监控、可配置面板与可扩展 AI 额度 Provider。
 
-**v0.3.0** opens with a transparent pet and shows the monitor dashboard on hover.
-See the [independent acceptance report](docs/ACCEPTANCE.md).
+**v0.4.0** adds a read-only email assistant and local reminders. Right-click the pet to open Settings.
+The tray keeps both services running when the pet or hover dashboard is hidden.
+
+- [邮箱和 OAuth 设置 / Email setup](docs/EMAIL.md) covers Gmail, Outlook / Microsoft 365 and encrypted IMAP. Bring your own client registration or IMAP app password. No credentials are bundled.
+- [自定义提醒 / Reminders](docs/REMINDERS.md) covers one-time, daily, weekly, monthly, interval and working-hours schedules. Export and restore from the Reminders tab.
+- Open **Notifications** to handle a reminder, snooze for 5–30 minutes, or open an email. Configure unread counts, next reminder and pending reminders under **Widgets**.
+- [数据与隐私 / Privacy](docs/PRIVACY.md) and [验收报告 / Acceptance](docs/ACCEPTANCE.md).
+
+The native screenshots below use a local fixture. Real mailbox authorization is unverified.
+
+![Email bubble with example.test fixture](docs/screenshots/v0.4/mail-bubble.png)
+![Reminder with snooze controls](docs/screenshots/v0.4/reminder-bubble.png)
+![Notification center](docs/screenshots/v0.4/Notifications-dark.png)
 
 ![Hover dashboard with demo quotas](docs/screenshots/v0.3/final/dashboard-segments-dark.png)
 ![PNG animation studio](docs/screenshots/v0.3/final/settings-pets-dark.png)
@@ -25,7 +36,7 @@ system security. On managed devices, approval from the administrator may be need
 ## Usage / 使用
 
 - Drag the pet to move; right-click the pet or choose Settings from the tray/menu bar.
-- In v0.3.0, hover over the pet to open the dashboard. Move into the dashboard to keep it open,
+- Hover over the pet to open the dashboard. Move into the dashboard to keep it open,
   or pin it. Settings → General changes the hiding delay, width, side and background quota polling.
 - Settings → Pets accepts character folders, ZIP packs, action folders and multiple PNG files.
   Preview immediately, edit FPS/loop/speed/scale/offset, reorder frames, replace/add/delete actions,

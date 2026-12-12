@@ -8,3 +8,7 @@ TestResults/
 *.log
 user-data/
 .env
+*.dpapi*
+assistant-v1.json*
+client_secret*.json
+reminders.json
