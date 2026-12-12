@@ -3,8 +3,8 @@
 A configurable .NET 10 / Avalonia desktop companion for Windows and macOS.
 透明桌宠、本机性能监控、可配置面板与可扩展 AI 额度 Provider。
 
-**v0.4.1** centers quota progress above and below the ring. Existing numeric AI usage widgets
-upgrade automatically, including saved layouts when loaded. Right-click the pet to open Settings.
+**v0.4.2** runs from the system tray. Hover over the pet to see the last AI quota sample,
+then click the circular arrow to refresh. Right-click the pet or click its tray icon to open Settings.
 The tray keeps both services running when the pet or hover dashboard is hidden.
 
 - [邮箱和 OAuth 设置 / Email setup](docs/EMAIL.md) covers Gmail, Outlook / Microsoft 365 and encrypted IMAP. Bring your own client registration or IMAP app password. No credentials are bundled.
@@ -14,7 +14,7 @@ The tray keeps both services running when the pet or hover dashboard is hidden.
 
 The native screenshots below use a local fixture. Real mailbox authorization is unverified.
 
-![Symmetric quota gauges in the compact hover panel](docs/screenshots/v0.4.1/hover.png)
+![Quota gauges after clicking Refresh](docs/screenshots/v0.4.2/hover.png)
 
 ![Email bubble with example.test fixture](docs/screenshots/v0.4/mail-bubble.png)
 ![Reminder with snooze controls](docs/screenshots/v0.4/reminder-bubble.png)
@@ -40,7 +40,13 @@ system security. On managed devices, approval from the administrator may be need
 
 - Drag the pet to move; right-click the pet or choose Settings from the tray/menu bar.
 - Hover over the pet to open the dashboard. Move into the dashboard to keep it open,
-  or pin it. Settings → General changes the hiding delay, width, side and background quota polling.
+  or pin it. Settings → General changes the hiding delay, width and side.
+- AI usage is manual only. Click the dashboard refresh icon or Settings → AI → Refresh.
+  Opening the app, hovering, pinning and waiting in the background never query a quota provider.
+  Each card shows its last sample time. Reset countdowns advance locally. Older polling preferences
+  are ignored. Email sync, reminders and system metrics keep their own schedules.
+- Windows keeps the pet, dashboard and settings off the taskbar. Use the notification area
+  icon to reopen Settings, show or hide the pet, or exit. Check the overflow menu if needed.
 - Settings → Pets accepts character folders, ZIP packs, action folders and multiple PNG files.
   Preview immediately, edit FPS/loop/speed/scale/offset, reorder frames, replace/add/delete actions,
   then activate the character. Imported resources are independent copies. No recompilation is needed.

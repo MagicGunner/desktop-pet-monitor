@@ -11,10 +11,24 @@ using DesktopPet.App;
 using DesktopPet.Core;
 using DesktopPet.Infrastructure;
 using System.Reflection;
+using System.Runtime.InteropServices;
+
+sealed class CountingProvider(string id) : IAiUsageProvider
+{
+    public string ProviderId => id;
+    public int Calls { get; private set; }
+    public AiUsageSnapshot? Sample { get; set; }
+    public Task<AiUsageSnapshot> GetUsageAsync(CancellationToken token)
+    {
+        Calls++;
+        return Task.FromResult(Sample ?? throw new InvalidOperationException("Unexpected automatic query"));
+    }
+}
 
 sealed class QuotaSmoke : Application
 {
     static string output="";
+    static readonly CountingProvider codex=new("codex"), agy=new("antigravity");
     [STAThread] public static int Main(string[] args)
     {
         output=Path.GetFullPath(args[0]);
@@ -34,7 +48,7 @@ sealed class QuotaSmoke : Application
                     Kind=id=="memory"?WidgetKind.Progress:WidgetKind.Percent}).ToList()};
         SettingsStore.Normalize(settings);
 
-        var vm=new MonitorViewModel(store,new PetLibrary(store),new SystemMetrics(),settings,[]);
+        var vm=new MonitorViewModel(store,new PetLibrary(store),new SystemMetrics(),settings,[codex,agy]);
         if(ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime app)throw new InvalidOperationException();
         app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
         var pet=new PetWindow(vm);
@@ -64,14 +78,40 @@ sealed class QuotaSmoke : Application
         bitmap.Render(content);
         bitmap.Save(Path.Combine(output,name+".png"),PngBitmapEncoderOptions.Default);
     }
+    [DllImport("user32.dll", EntryPoint="GetWindowLongPtrW")]
+    static extern nint GetStyle(nint handle,int index);
+    [DllImport("user32.dll")]
+    static extern nint GetWindow(nint handle,uint command);
+    static void CheckTrayOnly(Window window)
+    {
+        if(window.ShowInTaskbar || TrayIcon.GetIcons(Current!)?.Count!=1)
+            throw new InvalidOperationException("Expected one tray icon and no taskbar entry");
+        if(!OperatingSystem.IsWindows())return;
+        var hwnd=window.TryGetPlatformHandle()!.Handle;
+        long ex=GetStyle(hwnd,-20);
+        var owner=GetWindow(hwnd,4);
+        Console.WriteLine($"{window.GetType().Name} ex={ex:X} owned={owner!=0}");
+        if((ex & 0x40000)!=0 || ((ex & 0x80)==0 && owner==0))
+            throw new InvalidOperationException("Unexpected Windows taskbar style");
+    }
+    static void CheckCalls(int expected)
+    {
+        if(codex.Calls!=expected || agy.Calls!=expected)
+            throw new InvalidOperationException($"Expected {expected} requests per provider, got {codex.Calls} / {agy.Calls}");
+    }
+    static void Click(Window w,string name) => w.GetVisualDescendants().OfType<Button>()
+        .Single(b=>b.Name==name).RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+
     static async Task Exercise(PetWindow pet,MonitorViewModel vm,IClassicDesktopStyleApplicationLifetime app)
     {
+        CheckTrayOnly(pet);
+        CheckCalls(0);
         var now=DateTimeOffset.UtcNow;
         QuotaWindow Window(string group,string key,int minutes,double remaining)=>new("antigravity",group,group,key,
             minutes==300?"5h":"Weekly",minutes,remaining,now.AddMinutes(minutes),now,QuotaStatus.Available);
-        vm.AiSnapshots["codex"]=new("codex",now,"Fixture",new Dictionary<string,MetricValue>()){
+        codex.Sample=new("codex",now,"Fixture",new Dictionary<string,MetricValue>()){
             QueryStatus=QuotaStatus.Available,Windows=[new("codex","codex","Codex","primary","Weekly",10080,100,now.AddDays(7),now,QuotaStatus.Available)]};
-        vm.AiSnapshots["antigravity"]=new("antigravity",now,"Fixture",new Dictionary<string,MetricValue>()){
+        agy.Sample=new("antigravity",now,"Fixture",new Dictionary<string,MetricValue>()){
             QueryStatus=QuotaStatus.Available,Windows=[Window("Gemini Models","gemini-5h",300,60),Window("Gemini Models","gemini-weekly",10080,40),
             Window("Claude and GPT models","3p-5h",300,100),Window("Claude and GPT models","3p-weekly",10080,16.8)]};
         var flags=BindingFlags.NonPublic|BindingFlags.Instance;
@@ -79,12 +119,23 @@ sealed class QuotaSmoke : Application
         hover.Invoke(pet,[true]);
         await Task.Delay(800);
         var panel=app.Windows.OfType<DashboardWindow>().Single();
+        CheckTrayOnly(panel);
+        CheckCalls(0);
+        Capture(panel,"before-refresh");
+        Click(panel,"RefreshQuota");
+        await Task.Delay(1300);
+        CheckCalls(1);
         if(panel.GetVisualDescendants().OfType<QuotaGaugeView>().Count()!=2) throw new InvalidOperationException("Expected exactly two gauges");
         Capture(panel,"hover");
         hover.Invoke(pet,[false]);
         await Task.Delay(750);
+        hover.Invoke(pet,[true]);
+        await Task.Delay(500);
+        CheckCalls(1);
+        hover.Invoke(pet,[false]);
         pet.OpenSettings();
         var settings=app.Windows.OfType<SettingsWindow>().Single();
+        CheckTrayOnly(settings);
         settings.Width=1120;
         settings.Height=1080;
         foreach(var name in new[]{"AI","Widgets"})
@@ -92,8 +143,21 @@ sealed class QuotaSmoke : Application
             typeof(SettingsWindow).GetMethod("ShowPage",flags)!.Invoke(settings,[name]);
             await Task.Delay(600);
             Capture(settings,name);
+            if(name=="AI")
+            {
+                CheckCalls(1);
+                Click(settings,"RefreshAllQuotas");
+                await Task.Delay(300);
+                CheckCalls(2);
+            }
         }
         Console.WriteLine("Native ring checks passed");
         settings.Close();
+        pet.Hide();
+        await Task.Delay(1000);
+        pet.Show();
+        CheckTrayOnly(pet);
+        CheckCalls(2);
+        Console.WriteLine("Startup and hover 0, dashboard click 1, AI click 2. No automatic queries.");
     }
 }

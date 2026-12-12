@@ -48,6 +48,7 @@ public sealed class DashboardWindow : Window, IDisposable
         SizeToContent = SizeToContent.Height;
 
         refresh = IconButton(RefreshIcon, () => _ = vm.RefreshAi());
+        refresh.Name = "RefreshQuota";
         pin = IconButton(PinIcon, togglePin);
         settingsBtn = IconButton(SettingsIcon, openSettings);
 
@@ -214,12 +215,11 @@ public sealed class DashboardWindow : Window, IDisposable
     public void Reveal(Window pet)
     {
         anchor = pet;
-        // Cached metrics are available before the window is shown or a query starts.
+        // Hover only renders the last manual sample.
         Paint(force: true);
         Reposition(pet, opening: true);
         Show(pet);
         Reposition(pet);
-        _ = vm.RefreshAiIfDue();
     }
 
     public void Reposition(Window pet, bool opening = false)
@@ -263,7 +263,7 @@ public sealed class DashboardWindow : Window, IDisposable
         var english = vm.Settings.Language == "en";
         var stamp = lastUpdate == default
             ? (english ? "Waiting for samples" : "等待采样 / Waiting")
-            : (english ? $"Updated {lastUpdate:HH:mm:ss}" : $"更新 {lastUpdate:HH:mm:ss}");
+            : (english ? $"System {lastUpdate:HH:mm:ss}" : $"系统 {lastUpdate:HH:mm:ss}");
         if (updated.Text != stamp) updated.Text = stamp;
         foreach (var widget in widgets) widget.Update(now, force);
     }
@@ -292,6 +292,7 @@ public sealed class DashboardWindow : Window, IDisposable
         readonly ProgressBar? bar;
         readonly Polyline? sparkline;
         readonly QuotaGaugeView? gauge;
+        readonly TextBlock? quotaTime;
         readonly UiPalette palette;
         readonly IBrush metricBrush;
         DateTimeOffset due;
@@ -330,7 +331,12 @@ public sealed class DashboardWindow : Window, IDisposable
 
             if (config.Kind == WidgetKind.QuotaRing)
             {
-                column.Children.Add(title);
+                var heading = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 6 };
+                quotaTime = new TextBlock { FontSize = compact ? 10 : 11, Foreground = palette.TextMuted };
+                Grid.SetColumn(quotaTime, 1);
+                heading.Children.Add(title);
+                heading.Children.Add(quotaTime);
+                column.Children.Add(heading);
                 gauge = new QuotaGaugeView { Compact = compact };
                 column.Children.Add(gauge);
             }
@@ -391,6 +397,10 @@ public sealed class DashboardWindow : Window, IDisposable
             due = now.AddSeconds(config.Kind is WidgetKind.Countdown or WidgetKind.QuotaRing ? 1 : config.RefreshSeconds);
             if (gauge is not null)
             {
+                var provider = config.Metric.Split('.')[0];
+                var sample = vm.IsProviderEnabled(provider) ? vm.AiSnapshots.GetValueOrDefault(provider) : null;
+                quotaTime!.Text = sample?.QueryStatus == QuotaStatus.Available
+                    ? sample.UpdatedAt.ToLocalTime().ToString("HH:mm:ss") : "";
                 gauge.Update(vm, config, now);
                 return;
             }

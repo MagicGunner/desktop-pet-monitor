@@ -31,7 +31,7 @@ public sealed class SettingsStore
         s.Scale=double.IsFinite(s.Scale)?Math.Clamp(s.Scale,.25,3):1;
         s.Opacity=double.IsFinite(s.Opacity)?Math.Clamp(s.Opacity,.2,1):1;
         s.Speed=double.IsFinite(s.Speed)?Math.Clamp(s.Speed,.1,4):1;
-        s.Fps=Math.Clamp(s.Fps,1,60); s.SampleSeconds=Math.Clamp(s.SampleSeconds,1,60); s.AiSeconds=Math.Clamp(s.AiSeconds,30,3600);
+        s.Fps=Math.Clamp(s.Fps,1,60); s.SampleSeconds=Math.Clamp(s.SampleSeconds,1,60);
         s.SleepAfterSeconds=Math.Clamp(s.SleepAfterSeconds,10,86400);
         s.PanelHideMilliseconds=Math.Clamp(s.PanelHideMilliseconds,100,5000);
         s.PanelWidth=Math.Clamp(s.PanelWidth,240,380);

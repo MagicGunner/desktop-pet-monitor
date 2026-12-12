@@ -64,7 +64,7 @@ public sealed class QuotaGaugeView : StackPanel
         QuotaStatus.Unsupported => english ? "Unsupported" : "不支持的响应 / Unsupported",
         QuotaStatus.Failed => english ? "Unavailable" : "获取失败 / Unavailable",
         QuotaStatus.Disabled => english ? "Not configured" : "未配置 / Not configured",
-        _ => english ? "Waiting" : "等待额度 / Waiting",
+        _ => english ? "Not refreshed" : "尚未刷新 / Not refreshed",
     };
 
     public static QuotaStatus ResolveProviderStatus(
@@ -183,7 +183,8 @@ public sealed class QuotaGaugeView : StackPanel
                 QuotaStatus.Disabled => english ? "Enable provider in Settings → AI" : "请在 设置 → AI 中启用 / Enable in Settings → AI",
                 QuotaStatus.LoginRequired => english ? "Sign in via CLI, then refresh" : "请先登录官方 CLI 后刷新 / Sign in via CLI",
                 QuotaStatus.Failed or QuotaStatus.Unsupported => english ? "Quota unavailable (not 0%)" : "无法获取额度（非 0%） / Quota unavailable",
-                _ => english ? "No quota sample yet" : "尚无额度数据 / No quota sample yet",
+                _ when querying => english ? "Fetching quota…" : "正在查询额度…",
+                _ => english ? "Click Refresh to check quota" : "点击刷新查询额度 / Click Refresh",
             };
             if (hint.Text != message) hint.Text = message;
         }
