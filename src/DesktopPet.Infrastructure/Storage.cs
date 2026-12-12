@@ -53,8 +53,7 @@ public sealed class SettingsStore
             w.GaugeSize=double.IsFinite(w.GaugeSize)?Math.Clamp(w.GaugeSize,64,220):132;
             w.GaugeThickness=double.IsFinite(w.GaugeThickness)?Math.Clamp(w.GaugeThickness,3,24):9;
             w.WarningThreshold=double.IsFinite(w.WarningThreshold)?Math.Clamp(w.WarningThreshold,0,100):10;
-            if(w.Kind==WidgetKind.Progress&&(w.Metric.StartsWith("codex.",StringComparison.Ordinal)||w.Metric.StartsWith("antigravity.",StringComparison.Ordinal)))
-                w.Kind=WidgetKind.QuotaRing;
+            QuotaWidgets.Upgrade(w);
         }
     }
     public void Log(string message)

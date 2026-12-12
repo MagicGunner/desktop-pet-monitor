@@ -10,6 +10,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
 using DesktopPet.Core;
+using DesktopPet.Infrastructure;
 
 namespace DesktopPet.App;
 
@@ -173,7 +174,7 @@ public sealed partial class SettingsWindow
 
             var palette = Palette;
             var selected = list.SelectedItem as WidgetConfig;
-            var enabledWidgets = vm.Settings.Widgets.Where(w => w.Enabled).ToArray();
+            var enabledWidgets = QuotaWidgets.Visible(vm.Settings.Widgets).ToArray();
             var ringIds = enabledWidgets.Where(w => w.Kind == WidgetKind.QuotaRing).Select(w => w.Id).ToHashSet();
             foreach (var id in gaugeCache.Keys.Where(id => !ringIds.Contains(id)).ToArray()) gaugeCache.Remove(id);
 
@@ -206,7 +207,7 @@ public sealed partial class SettingsWindow
                 {
                     inner.Children.Add(new TextBlock
                     {
-                        Text = w.Name,
+                        Text = QuotaWidgets.Title(w),
                         FontSize = 12,
                         FontWeight = FontWeight.Medium,
                         Foreground = palette.TextMuted,
@@ -354,13 +355,16 @@ public sealed partial class SettingsWindow
             var source = new ComboBox
             {
                 ItemsSource = vm.MetricIds,
-            ItemTemplate = new FuncDataTemplate<string>((id,_)=>Text(MetricName(id))),
+                ItemTemplate = new FuncDataTemplate<string>((id,_)=>Text(MetricName(id))),
                 SelectedItem = w.Metric,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
             };
+            static WidgetKind[] StylesFor(string metric) => QuotaWidgets.IsUsage(metric)
+                ? [WidgetKind.QuotaRing, WidgetKind.Countdown, WidgetKind.Sparkline, WidgetKind.Status]
+                : Enum.GetValues<WidgetKind>().Where(k => k != WidgetKind.QuotaRing).ToArray();
             var kind = new ComboBox
             {
-                ItemsSource = Enum.GetValues<WidgetKind>(),
+                ItemsSource = StylesFor(w.Metric),
                 SelectedItem = w.Kind,
                 HorizontalAlignment = HorizontalAlignment.Stretch,
             };
@@ -372,12 +376,13 @@ public sealed partial class SettingsWindow
                 {
                     w.Metric = metric;
                     w.QuotaGroupId = null;
-                    if (metric.EndsWith(".quota", StringComparison.Ordinal))
+                    kind.ItemsSource = StylesFor(metric);
+                    if (QuotaWidgets.IsUsage(metric))
                     {
                         w.Kind = WidgetKind.QuotaRing;
                         kind.SelectedItem = WidgetKind.QuotaRing;
                     }
-                    else if(metric.StartsWith("mail.") || metric.StartsWith("reminders."))
+                    else if(w.Kind == WidgetKind.QuotaRing || metric.StartsWith("mail.") || metric.StartsWith("reminders."))
                     {
                         w.Kind=metric=="reminders.next"?WidgetKind.Countdown:WidgetKind.Value;
                         kind.SelectedItem=w.Kind;
@@ -450,7 +455,7 @@ public sealed partial class SettingsWindow
         {
             if (available.SelectedItem is string id)
             {
-                var defaultKind = id.EndsWith(".quota", StringComparison.Ordinal)
+                var defaultKind = QuotaWidgets.IsUsage(id)
                     ? WidgetKind.QuotaRing
                     : id=="reminders.next" ? WidgetKind.Countdown
                     : id.StartsWith("mail.") || id=="reminders.pending" ? WidgetKind.Value
@@ -588,6 +593,7 @@ public sealed partial class SettingsWindow
                 if (presets.SelectedItem is string key && vm.Settings.Presets.TryGetValue(key, out var loaded))
                 {
                     vm.Settings.Widgets = Clone(loaded);
+                    SettingsStore.Normalize(vm.Settings);
                     Reload();
                     SetMessage(L("已加载预设：", "Loaded preset: ") + key, MessageTone.Success);
                 }
@@ -618,7 +624,8 @@ public sealed partial class SettingsWindow
             Foreground = Palette.AccentBright,
         });
 
-        boxContent.Children.Add(new TextBlock { Text = L("圆环模式 (Auto: 5h 1/3 + 周 2/3)", "Ring mode (Auto: 5h 1/3 + Weekly 2/3)"), FontSize = 11, Foreground = Palette.TextMuted, TextWrapping = TextWrapping.Wrap });
+        boxContent.Children.Add(Caption(L("同组额度共用一环，5h 在上方，周额度在下方。", "One ring per group. 5h above, Weekly below.")));
+        boxContent.Children.Add(Caption(L("圆环模式","Ring mode")));
         var mode = new ComboBox
         {
             ItemsSource = Enum.GetValues<QuotaRingMode>(),
@@ -809,7 +816,7 @@ public sealed partial class SettingsWindow
                 Child = diagText,
             };
 
-            var gauge = new QuotaGaugeView { ShowConnectedBadge = false };
+            var gauge = new QuotaGaugeView { ShowConnectedBadge = false, FrameGroups = true };
             var config = new WidgetConfig
             {
                 Metric = providerId + ".quota",

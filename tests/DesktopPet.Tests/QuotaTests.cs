@@ -14,12 +14,19 @@ public sealed class QuotaTests
             Now.AddMinutes(1),Now,remaining.HasValue?QuotaStatus.Available:QuotaStatus.Failed);
 
     [Fact]
-    public void SegmentsUseTheirOwnArcLengthsStartingAtTheTop()
+    public void SegmentsUseTheirOwnArcLengthsCenteredAtTopAndBottom()
     {
         var arcs=QuotaRing.Select([Slot(10080,40),Slot(300,60)],QuotaRingMode.Auto);
         Assert.Collection(arcs,
-            a=>{Assert.Equal(-90,a.Start);Assert.Equal(120,a.Span);Assert.Equal(72,a.Fill);},
-            a=>{Assert.Equal(30,a.Start);Assert.Equal(240,a.Span);Assert.Equal(96,a.Fill);});
+            a=>{Assert.Equal(-150,a.Start);Assert.Equal(120,a.Span);Assert.Equal(72,a.Fill);},
+            a=>{Assert.Equal(-30,a.Start);Assert.Equal(240,a.Span);Assert.Equal(96,a.Fill);});
+        Assert.Equal(-126,arcs[0].FillStart(arcs[0].Fill));
+        Assert.Equal(42,arcs[1].FillStart(arcs[1].Fill));
+        foreach (var sweep in new[]{0d, .72, 12, 60, 100, 120})
+        {
+            Assert.Equal(-90,arcs[0].FillStart(sweep)+sweep/2,8);
+            Assert.Equal(90,arcs[1].FillStart(sweep*2)+sweep,8);
+        }
     }
 
     [Theory]
@@ -31,6 +38,7 @@ public sealed class QuotaTests
         var arc=Assert.Single(QuotaRing.Select([Slot(duration,50)],QuotaRingMode.SegmentedRing));
         Assert.Equal(360,arc.Span);
         Assert.Equal(180,arc.Fill);
+        Assert.Equal(-90,arc.FillStart(arc.Fill)+arc.Fill/2);
     }
 
     [Fact]

@@ -3,7 +3,8 @@
 A configurable .NET 10 / Avalonia desktop companion for Windows and macOS.
 透明桌宠、本机性能监控、可配置面板与可扩展 AI 额度 Provider。
 
-**v0.4.0** adds a read-only email assistant and local reminders. Right-click the pet to open Settings.
+**v0.4.1** centers quota progress above and below the ring. Existing numeric AI usage widgets
+upgrade automatically, including saved layouts when loaded. Right-click the pet to open Settings.
 The tray keeps both services running when the pet or hover dashboard is hidden.
 
 - [邮箱和 OAuth 设置 / Email setup](docs/EMAIL.md) covers Gmail, Outlook / Microsoft 365 and encrypted IMAP. Bring your own client registration or IMAP app password. No credentials are bundled.
@@ -12,6 +13,8 @@ The tray keeps both services running when the pet or hover dashboard is hidden.
 - [数据与隐私 / Privacy](docs/PRIVACY.md) and [验收报告 / Acceptance](docs/ACCEPTANCE.md).
 
 The native screenshots below use a local fixture. Real mailbox authorization is unverified.
+
+![Symmetric quota gauges in the compact hover panel](docs/screenshots/v0.4.1/hover.png)
 
 ![Email bubble with example.test fixture](docs/screenshots/v0.4/mail-bubble.png)
 ![Reminder with snooze controls](docs/screenshots/v0.4/reminder-bubble.png)
@@ -47,9 +50,11 @@ system security. On managed devices, approval from the administrator may be need
 - Settings → AI: enable Codex, supply the path to the official `codex` executable,
   sign in using the CLI separately, then Refresh now. Windows Store users may need
   to locate the executable bundled with their Codex installation.
-- The v0.3.0 `codex.quota` and `antigravity.quota` widgets show a ring for each model group.
-  A pair of 5-hour and weekly windows receives 120° and 240°. A single valid window uses all 360°.
-  The legacy Codex metric IDs remain available for numeric widgets and rules.
+- The `codex.quota` and `antigravity.quota` widgets show a ring for each model group.
+  The 5-hour track spans 120° at the top and Weekly spans 240° at the bottom.
+  Both fills expand symmetrically. A single valid window uses 360°.
+  Duplicate quota rows share a gauge in the preview and dashboard. They remain editable
+  in Widgets and the legacy metric IDs remain available for rules.
 - Antigravity: install the official `agy` CLI 1.5.22+, sign in separately, enable the
   provider and set the executable path. Windows default `LocalAppData/agy/bin/agy.exe`
   is detected when available. `agy usage --json` supplies Gemini and other-model
