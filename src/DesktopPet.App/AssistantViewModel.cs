@@ -20,13 +20,13 @@ public sealed class AssistantViewModel : IDisposable
     public event Action? Changed;
     public event Action<Notice[]>? Published;
     public event Action? Completed;
-    public AssistantViewModel(SettingsStore settings)
+    public AssistantViewModel(SettingsStore settings,IEmailProvider[]? sources=null)
     {
         store=new(settings);
         vault=new(settings);
         oauth=new(http,vault);
         var api=new MailHttp(http,oauth);
-        mail=new(store,[new GmailProvider(api),new MicrosoftGraphProvider(api),new ImapProvider(vault)],settings);
+        mail=new(store,sources??[new GmailProvider(api),new MicrosoftGraphProvider(api),new ImapProvider(vault)],settings);
         reminders=new(store,settings);
         store.Changed+=Refresh;
         mail.Activity+=Refresh;

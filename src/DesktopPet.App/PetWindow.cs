@@ -111,9 +111,9 @@ public sealed partial class PetWindow : Window
         vm.StateChanged+=(s,notify)=>{SetState(s);if(notify)Notify(s);};
         vm.PetEditor.ActivePetChanged+=ReloadPet;
         ConnectAssistant();
-        vm.Store.Log("Building tray");BuildTray();vm.Store.Log("Tray ready");Opened+=(_,_)=>{vm.Store.Log("Window opened");opened=true;Apply();Position=new(vm.Settings.X,vm.Settings.Y);ClampPosition();timer.Start();vm.Start();};
+        vm.Store.Log("Building tray");BuildTray();vm.Store.Log("Tray ready");Opened+=(_,_)=>{if(opened)return;vm.Store.Log("Window opened");opened=true;Apply();Position=new(vm.Settings.X,vm.Settings.Y);ClampPosition();timer.Start();vm.Start();ReloadPet();};
         Closed+=(_,_)=>{closed=true;hideDashboard.Stop();dashboard.Dispose();timer.Stop();savePosition.Stop();sprite.Dispose();vm.Dispose();};
-        Opened+=(_,_)=>ReloadPet();vm.Store.Log("Window constructor end");
+        vm.Store.Log("Window constructor end");
     }
     public static Button Button(string text,Action action){var b=new Button{Content=text};b.Click+=(_,_)=>action();return b;}
     void BuildTray()

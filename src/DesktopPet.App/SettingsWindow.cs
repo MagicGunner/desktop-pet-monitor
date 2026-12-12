@@ -342,7 +342,7 @@ public sealed partial class SettingsWindow : Window
 
     Control About()
     {
-        var version = typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3) ?? "0.3.0";
+        var version = typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3) ?? "0.4.0";
 
         var overview = Section(
             "DesktopPet Monitor",

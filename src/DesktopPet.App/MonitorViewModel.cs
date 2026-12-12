@@ -26,8 +26,8 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     public string AiStatus {get;private set;}="未配置 / Not configured";
     public string AntigravityStatus {get;private set;}="未配置 / Not configured";
     public string[] MetricIds=>new[]{"cpu","memory","memory.used","memory.total","network.up","network.down","clock","gpu","cpu.temp","gpu.temp","codex.quota","antigravity.quota","codex.primary","codex.secondary","antigravity.status","antigravity.gemini-weekly","antigravity.gemini-5h","antigravity.3p-weekly","antigravity.3p-5h"}.Concat(Metrics.Keys).Distinct().ToArray();
-    public MonitorViewModel(SettingsStore store,PetLibrary library,ISystemMetrics sampler,AppSettings settings,IEnumerable<IAiUsageProvider> providers)
-    {Store=store;Library=library;this.sampler=sampler;Settings=settings;this.providers=providers.ToArray();PetEditor=new(this);Assistant=new(store);Assistant.Changed+=RefreshAssistant;RefreshAssistant();}
+    public MonitorViewModel(SettingsStore store,PetLibrary library,ISystemMetrics sampler,AppSettings settings,IEnumerable<IAiUsageProvider> providers,AssistantViewModel? assistant=null)
+    {Store=store;Library=library;this.sampler=sampler;Settings=settings;this.providers=providers.ToArray();PetEditor=new(this);Assistant=assistant??new(store);Assistant.Changed+=RefreshAssistant;RefreshAssistant();}
     void RefreshAssistant()
     {
         foreach(var key in Metrics.Keys.Where(k=>k.StartsWith("mail.")).ToArray())Metrics.Remove(key);

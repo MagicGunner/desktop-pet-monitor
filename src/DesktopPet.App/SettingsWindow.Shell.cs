@@ -176,7 +176,7 @@ public sealed partial class SettingsWindow
         var palette = Palette;
         Background = palette.WindowBg;
 
-        var root = new DockPanel();
+        var root = new DockPanel { Background=palette.WindowBg };
 
         // Top header bar
         var headerTitle = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
