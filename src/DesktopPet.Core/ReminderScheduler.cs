@@ -57,8 +57,10 @@ public static class ReminderScheduler
                 if(Instant(start.AddMinutes(mid*r.Minutes),zone)>after)hi=mid-1;
                 else lo=mid+1;
             }
+            if(lo*r.Minutes>(r.Until-r.Time).TotalMinutes)continue;
             var slot=start.AddMinutes(lo*r.Minutes);
-            if(slot<=day.ToDateTime(r.Until) && !zone.IsInvalidTime(slot))return Instant(slot,zone);
+            var instant=Instant(slot,zone);
+            if(TimeZoneInfo.ConvertTime(instant,zone).DateTime<=day.ToDateTime(r.Until))return instant;
         }
         return null;
     }

@@ -120,7 +120,9 @@ public sealed class MailHttp(HttpClient http,IAccessToken auth)
         var graph=account.Provider==MailProvider.Microsoft;
         if(uri.Scheme!="https" || !uri.IsDefaultPort || uri.UserInfo!="" ||
             uri.Host!=(graph?"graph.microsoft.com":"gmail.googleapis.com") ||
-            !uri.AbsolutePath.StartsWith(graph?"/v1.0/me/mailFolders/":"/gmail/v1/users/me/",StringComparison.OrdinalIgnoreCase))
+            !(graph ? uri.AbsolutePath.StartsWith("/v1.0/me/mailFolders/",StringComparison.OrdinalIgnoreCase) ||
+                      uri.AbsolutePath.StartsWith("/v1.0/me/mailFolders(",StringComparison.OrdinalIgnoreCase)
+                    : uri.AbsolutePath.StartsWith("/gmail/v1/users/me/",StringComparison.Ordinal)))
             throw new InvalidDataException("Untrusted continuation");
         for(int i=0;;i++)
         {

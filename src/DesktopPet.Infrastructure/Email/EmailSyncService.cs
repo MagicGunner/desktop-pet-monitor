@@ -71,7 +71,9 @@ public sealed class EmailSyncService(AssistantStore store,IEnumerable<IEmailProv
             if(state.Cursor!=null && !result.Reset)
                 foreach(var message in result.Changes.OrderByDescending(m=>m.ReceivedAt))
                 {
-                    if(!seen.Add(message.MessageId) || message.ReceivedAt<state.Baseline || !account.Allows(message,local))continue;
+                    if(!seen.Add(message.MessageId) || !account.Allows(message,local))continue;
+                    // IMAP INTERNALDATE has only second precision. UIDNEXT already gives a strict baseline.
+                    if(account.Provider!=MailProvider.Imap && message.ReceivedAt<state.Baseline)continue;
                     var clean=message with { Preview=null, Subject=account.Privacy==MailPrivacy.SenderAndSubject?Clean(message.Subject):"",
                         SenderName=account.Privacy==MailPrivacy.CountOnly?"":Clean(message.SenderName),
                         SenderAddress=account.Privacy==MailPrivacy.CountOnly?"":Clean(message.SenderAddress) };

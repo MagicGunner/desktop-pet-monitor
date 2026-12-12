@@ -6,7 +6,7 @@ using DesktopPet.Core;
 
 namespace DesktopPet.Infrastructure;
 
-public sealed class ImapProvider(ISecretVault vault) : IEmailProvider
+public sealed class ImapProvider(ISecretVault vault,Func<ImapClient>? createClient=null) : IEmailProvider
 {
     public MailProvider ProviderId=>MailProvider.Imap;
     public static uint? FirstNew(string? cursor,uint validity)
@@ -19,7 +19,7 @@ public sealed class ImapProvider(ISecretVault vault) : IEmailProvider
     {
         if(string.IsNullOrWhiteSpace(a.Host) || vault.Read(a,"password") is not {Length:>0} password)
             throw new MailFailure(Connection.NotConfigured);
-        using var client=new ImapClient();
+        using var client=createClient?.Invoke()??new ImapClient();
         await client.ConnectAsync(a.Host,a.Port,a.StartTls?SecureSocketOptions.StartTls:SecureSocketOptions.SslOnConnect,token);
         try{await client.AuthenticateAsync(a.Address,password,token);}
         catch(AuthenticationException){throw new MailFailure(Connection.Reauthorize);}

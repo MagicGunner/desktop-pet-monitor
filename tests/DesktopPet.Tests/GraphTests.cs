@@ -6,7 +6,7 @@ public partial class MailTests
 {
     [Fact] public async Task GraphUsesOpaqueLinksAndImmutableIds()
     {
-        const string inbox="https://graph.microsoft.com/v1.0/me/mailFolders/inbox/messages/delta?";
+        const string inbox="https://graph.microsoft.com/v1.0/me/mailfolders('opaque-id')/messages/delta?";
         var a=Account with {Provider=MailProvider.Microsoft};
         var graph=new MicrosoftGraphProvider(Api(req=>{
             Assert.Contains("ImmutableId",string.Join("",req.Headers.GetValues("Prefer")));

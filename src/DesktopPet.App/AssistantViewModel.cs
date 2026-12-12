@@ -63,7 +63,7 @@ public sealed class AssistantViewModel : IDisposable
             else if(a.Provider==MailProvider.Gmail && !string.IsNullOrEmpty(secret))vault.Write(a,"client",secret);
             store.Update(d=>{
                 var states=new Dictionary<string,EmailSyncState>(d.Mailboxes);
-                if(reset)states.Remove(a.Id);
+                if(reset || authorize)states.Remove(a.Id);
                 return d with {Accounts=[..d.Accounts.Where(x=>x.Id!=a.Id),a],Mailboxes=states,
                     History=reset?d.History.Where(n=>n.SourceId!=a.Id).ToArray():d.History};
             });

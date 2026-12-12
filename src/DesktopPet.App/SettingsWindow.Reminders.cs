@@ -22,7 +22,7 @@ public sealed partial class SettingsWindow
     {
         var p=Column(2);
         var overview=Section(L("提醒管理","Reminders"),L("本机调度 · 下次时间按本机时区显示","Local schedules · Next occurrence in device time"));
-        overview.Children.Add(Row(StyledButton("＋ "+L("新提醒","New reminder"),()=>EditReminder(new()),"primary",false),
+        overview.Children.Add(Row(StyledButton("＋ "+L("新提醒","New reminder"),()=>EditReminder(new(){Start=DateOnly.FromDateTime(DateTime.Now.AddMinutes(5))}),"primary",false),
             AsyncButton(L("导出","Export"),async ()=>{
                 var file=await StorageProvider.SaveFilePickerAsync(new(){SuggestedFileName="reminders.json",DefaultExtension="json"});
                 if(file==null)return;
@@ -80,9 +80,9 @@ public sealed partial class SettingsWindow
         var schedule=Section(L("时间设置","Schedule"));
 
         var fields=Column();
-        var start=Input(fields,L("开始日期","Start · yyyy-MM-dd"),r.Start.ToString("yyyy-MM-dd"),_=>{});
+        var start=Input(fields,L("开始日期","Start · yyyy-MM-dd"),r.Start.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),_=>{});
         var time=Input(fields,L("时间","Time · HH:mm"),r.Time.ToString("HH:mm"),_=>{});
-        var end=Input(fields,L("结束日期（可选）","End · yyyy-MM-dd (optional)"),r.End?.ToString("yyyy-MM-dd")??"",_=>{});
+        var end=Input(fields,L("结束日期（可选）","End · yyyy-MM-dd (optional)"),r.End?.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)??"",_=>{});
         var until=Input(fields,L("每日结束","Until · HH:mm"),r.Until.ToString("HH:mm"),_=>{});
         var weekly=Column();
         weekly.Children.Add(Caption(L("星期","Days")));
