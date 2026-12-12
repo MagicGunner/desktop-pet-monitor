@@ -45,3 +45,17 @@
 真实 Gmail、Microsoft 和外部 IMAP 账号授权及打开邮件、系统休眠唤醒和登录重启、长时间联网负载、macOS 实机 Keychain、菜单栏、声音和桌面行为均未验证。Windows 原生场景使用应用内事件和视觉树截图，未对每个控件逐个物理点击。两个包均未签名，macOS 未公证。
 
 参阅[邮件和 OAuth](EMAIL.md)、[提醒](REMINDERS.md)、[数据说明](PRIVACY.md)。
+
+## 正式发布核验
+
+2026-12-12 香港时间 11:41 发布 [v0.4.0](https://github.com/MagicGunner/desktop-pet-monitor/releases/tag/v0.4.0)。标签对应合并提交 `a673e5268b6f0e780d6551e7ffc29ca9c06ef7f5`，与通过验收的 `37ac220` 文件树一致。正式版包含两份 ZIP 和两个 SHA-256 文件，未标记为草稿或预发布。
+
+- [最终 PR 检查](https://github.com/MagicGunner/desktop-pet-monitor/actions/runs/48926152788) 和 [主分支 CI](https://github.com/MagicGunner/desktop-pet-monitor/actions/runs/48926355336) 均通过。Windows 原生场景复测同步 69 ms，隐藏时调度延迟 7.8 ms。
+- [发布工作流](https://github.com/MagicGunner/desktop-pet-monitor/actions/runs/48926381791) 在两个原生平台重新构建、运行测试和自检。草稿附件经下载、逐字节比对、解压完整性与 SHA-256 检查后才正式发布。
+- [发布后复测](https://github.com/MagicGunner/desktop-pet-monitor/actions/runs/48926608326) 在 Windows 重新下载公开附件并核验两个包的哈希，解压 Windows 包后执行 `--self-test` 和 `--smoke-ui`，全部通过。
+- 本机使用不带凭据的公开链接下载两个 ZIP 和校验文件。SHA-256 与 GitHub 一致，Windows 441 条、macOS 511 条，文件名审查未检出私人角色、账号配置或密钥文件。解压的 Windows EXE 产品版本含完整标签提交，在单独的测试数据目录中两项自检均退出 0。
+
+| 官方包 | 字节数 | SHA-256 |
+| --- | ---: | --- |
+| [Windows x64](https://github.com/MagicGunner/desktop-pet-monitor/releases/download/v0.4.0/DesktopPetMonitor-v0.4.0-win-x64.zip) | 78,189,387 | `7c7b237c13a8a3b2d689561a2ad8433bc90f26b0dff877f315da82b6a4f47986` |
+| [macOS ARM64](https://github.com/MagicGunner/desktop-pet-monitor/releases/download/v0.4.0/DesktopPetMonitor-v0.4.0-macos-arm64.zip) | 47,516,401 | `d2dbebe46d37fb281df387cf030747b401307b8e24ee2941cc38c712f19ab27b` |
