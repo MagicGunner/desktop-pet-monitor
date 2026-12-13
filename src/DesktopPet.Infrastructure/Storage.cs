@@ -33,6 +33,10 @@ public sealed class SettingsStore
         s.Speed=double.IsFinite(s.Speed)?Math.Clamp(s.Speed,.1,4):1;
         s.Fps=Math.Clamp(s.Fps,1,60); s.SampleSeconds=Math.Clamp(s.SampleSeconds,1,60);
         s.SleepAfterSeconds=Math.Clamp(s.SleepAfterSeconds,10,86400);
+        s.DockAfterSeconds=Math.Clamp(s.DockAfterSeconds,5,86400);
+        s.DockPositionPercent=Math.Clamp(s.DockPositionPercent,0,100);
+        s.DockSizePercent=Math.Clamp(s.DockSizePercent,25,90);
+        if(!Enum.IsDefined(s.DockEdge))s.DockEdge=DockEdge.Bottom;
         s.PanelHideMilliseconds=Math.Clamp(s.PanelHideMilliseconds,100,5000);
         s.PanelWidth=Math.Clamp(s.PanelWidth,240,380);
         s.Widgets??=[]; s.Presets??=[]; s.Rules??=[];

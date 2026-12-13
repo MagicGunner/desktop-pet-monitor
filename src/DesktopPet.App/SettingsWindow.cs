@@ -1,3 +1,4 @@
+using System.Reflection;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
@@ -214,6 +215,24 @@ public sealed partial class SettingsWindow : Window
         }, L("开启后可通过系统托盘「显示」恢复点击", "Restore pointer input anytime via tray Show"));
         Number(interaction, L("无操作休眠 (秒)", "Idle sleep after (s)"), s.SleepAfterSeconds, 10, 86400, v => s.SleepAfterSeconds = (int)v, increment: 30);
 
+        var dock = Section(L("闲置贴边", "Idle docking"),
+            L("点击或悬停片刻回到原位。设置窗口打开时暂停计时。", "Click or hover briefly to return. The timer pauses while settings are open."));
+        Toggle(dock, L("自动收起桌宠", "Dock when inactive"), s.AutoDock, v => s.AutoDock = v);
+        Number(dock, L("闲置时长 (秒)", "Dock after (s)"), s.DockAfterSeconds, 5, 86400, v => s.DockAfterSeconds = (int)v, increment: 15);
+        dock.Children.Add(Caption(L("屏幕边缘", "Screen edge")));
+        var edge = new ComboBox
+        {
+            ItemsSource = new[] { L("底部", "Bottom"), L("左侧", "Left"), L("右侧", "Right"), L("顶部", "Top") },
+            SelectedIndex = (int)s.DockEdge,
+            HorizontalAlignment = HorizontalAlignment.Stretch
+        };
+        edge.SelectionChanged += (_, _) => { if (edge.SelectedIndex >= 0) s.DockEdge = (DockEdge)edge.SelectedIndex; };
+        dock.Children.Add(edge);
+        Number(dock, L("沿边位置 %", "Position along edge %"), s.DockPositionPercent, 0, 100, v => s.DockPositionPercent = (int)v, increment: 5);
+        Number(dock, L("收起后大小 %", "Docked size %"), s.DockSizePercent, 25, 90, v => s.DockSizePercent = (int)v, increment: 5);
+        dock.Children.Add(Caption(L("位置从左或上开始计算。使用 Hidden 动作，缺少时依次使用 Sleep、Idle。托盘菜单可立即贴边。",
+            "Position starts at the left or top. Hidden falls back to Sleep, then Idle. Try Dock now in the tray menu.")));
+
         var performance = Section(
             L("性能与动画", "Performance & animation"),
             L("渲染帧率上限与系统采样频率", "Render cap and system metric polling"));
@@ -244,7 +263,7 @@ public sealed partial class SettingsWindow : Window
             StyledButton(L("关闭开机启动", "Disable startup"), () => Startup(false))));
         startup.Children.Add(Caption(L("关闭设置窗口不会退出桌宠。macOS 专属桌面行为待验证。", "Closing settings keeps your pet running. macOS desktop-specific behavior is pending verification.")));
 
-        return ColumnsWithLimit(2, Card(appearance), Card(panel), Card(interaction), Card(performance), Card(startup));
+        return ColumnsWithLimit(2, Card(appearance), Card(dock), Card(panel), Card(interaction), Card(performance), Card(startup));
     }
 
     void Startup(bool enabled)
@@ -343,7 +362,9 @@ public sealed partial class SettingsWindow : Window
 
     Control About()
     {
-        var version = typeof(SettingsWindow).Assembly.GetName().Version?.ToString(3) ?? "0.4.2";
+        var assembly = typeof(SettingsWindow).Assembly;
+        var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+')[0]
+            ?? assembly.GetName().Version?.ToString(3);
 
         var overview = Section(
             "DesktopPet Monitor",

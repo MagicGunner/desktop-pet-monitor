@@ -424,7 +424,7 @@ public sealed partial class SettingsWindow
             var actionNameBox = new TextBox
             {
                 Text = e.SelectedAction,
-                PlaceholderText = L("动作名称（如 Idle / Walk / Thinking）", "Action name (e.g. Idle, Walk, Thinking)"),
+                PlaceholderText = L("动作名称（贴边动画填 Hidden）", "Action name (Hidden for edge docking)"),
                 MinHeight = 34,
             };
             properties.Children.Add(actionNameBox);

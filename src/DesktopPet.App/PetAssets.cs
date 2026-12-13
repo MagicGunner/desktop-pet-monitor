@@ -96,6 +96,9 @@ public sealed class PetAssets : IDisposable
     static Bitmap[] Decode(string root, List<string> files)
     {
         var unique = new Dictionary<string,Bitmap>(StringComparer.Ordinal);
+        // Small loops can keep native 512px artwork on high-DPI screens within 8 MiB.
+        // Count distinct PNGs, not repeated frames used to hold a pose.
+        var maxEdge = files.Distinct(StringComparer.Ordinal).Take(9).Count() <= 8 ? 512 : 256;
         try
         {
             var result = new Bitmap[files.Count];
@@ -104,7 +107,7 @@ public sealed class PetAssets : IDisposable
                 var path=files[i];
                 if(!unique.TryGetValue(path,out var bitmap))
                 {
-                    bitmap=LoadThumbnail(PetLibrary.SafePath(root,path));
+                    bitmap=LoadThumbnail(PetLibrary.SafePath(root,path),maxEdge);
                     unique.Add(path,bitmap);
                 }
                 result[i]=bitmap;
