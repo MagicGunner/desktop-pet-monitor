@@ -293,12 +293,12 @@ public sealed partial class PetWindow : Window
     {
         WakePet();
         var version=++loadVersion;
-        var path=string.IsNullOrWhiteSpace(vm.Settings.PetDirectory)?Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit"):vm.Settings.PetDirectory;
+        var path=vm.PetEditor.ActiveDirectory;
         PetAssets next;
         try
         {
             try{next=await PetAssets.LoadAsync(path);}
-            catch(Exception e){vm.Store.Log("Pet fallback: "+e.GetType().Name);next=await PetAssets.LoadAsync(Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit"));}
+            catch(Exception e){vm.Store.Log("Pet fallback: "+e.GetType().Name);next=await PetAssets.LoadAsync(PetEditorViewModel.BundledDirectory);}
         }
         catch(Exception e){vm.Store.Log("Pet load failed: "+e.GetType().Name);dashboard.SetStatus("角色加载失败 / Pet load failed");return;}
         if(closed||version!=loadVersion){next.Dispose();return;}

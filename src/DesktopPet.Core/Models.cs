@@ -69,7 +69,7 @@ public sealed class RuleConfig
 public sealed class AppSettings
 {
     public int SchemaVersion { get; set; } = 1;
-    public string PetDirectory { get; set; } = "";
+    public string PetDirectory { get; set; } = "builtin:ryoma-echizen";
     public double Scale { get; set; } = 1;
     public double Opacity { get; set; } = 1;
     public double Speed { get; set; } = 1;

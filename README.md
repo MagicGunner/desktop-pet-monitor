@@ -7,6 +7,17 @@ DesktopPet Monitor runs from the system tray. Hover over the pet to see the last
 then click the circular arrow to refresh. Right-click the pet or click its tray icon to open Settings.
 The tray keeps both services running when the pet or hover dashboard is hidden.
 
+### 内置角色 / Built-in pets
+
+| | 越前龙马 · Ryoma | 苍崎青子 · 暮光 | Orbit |
+|---|---|---|---|
+| 常态 | <img width="155" src="assets/pets/ryoma-echizen/idle/001.png" alt="Ryoma"> | <img width="155" src="assets/pets/aozaki-aoko-edge/idle/001.png" alt="Aoko"> | <img width="110" src="assets/pets/orbit/Idle/000.png" alt="Orbit"> |
+| 贴边 | <img width="110" src="assets/pets/ryoma-echizen/hidden/003.png" alt="Ryoma resting"> | <img width="110" src="assets/pets/aozaki-aoko-edge/hidden/003.png" alt="Aoko resting"> | 使用休眠动作 / Sleep |
+
+全新安装默认使用越前龙马。打开 **设置 → 角色**，选择角色后点击 **启用并设为默认**。内置角色无需导入。点击 **创建可编辑副本** 即可单独调整帧和速度。
+
+New installations start with Ryoma. Switch characters under **Settings → Pets → Use as default**. Existing selections are preserved. Use **Create editable copy** to customize animations independently. See [artwork notes](docs/DISTRIBUTION.md).
+
 ### 闲置贴边 / Idle docking
 
 常态桌宠的基准尺寸缩小了 25%。在 **通用 → 闲置贴边** 可调整开关、时间、边缘、沿边位置和收起后的比例。默认闲置 180 秒后，桌宠缩到常态的一半，停在当前显示器底边 85% 处。休眠和贴边分别计时，想先播放睡眠动作可将休眠时间设得更短。点击或悬停 350 毫秒回到原位。托盘菜单的「立即贴边」可直接预览，「隐藏」仍会完全隐藏。
@@ -90,7 +101,7 @@ system security. On managed devices, approval from the administrator may be need
 }
 ```
 
-Supported states: Idle, Walk, Sleep, Thinking, Working, Happy, Warning, Interaction.
+Supported states include Idle, Walk, Sleep, Thinking, Working, Happy, Warning, Interaction and the optional Hidden pose for docking.
 Missing actions use the configured fallback, then Idle, then the first available action. Invalid/missing characters
 fall back to the bundled Orbit. Action names are case-insensitive.
 Without `pet.json`, PNGs in the root or state-named subfolders are recognized automatically.

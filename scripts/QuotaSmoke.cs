@@ -105,7 +105,10 @@ sealed class QuotaSmoke : Application
         await Task.Delay(5600);
         var player=(AnimationPlayer)typeof(PetWindow).GetField("player",flags)!.GetValue(pet)!;
         if(!pet.IsDocked || player.Action!="Hidden" || pet.ClientSize.Width>=size.Width)
-            throw new InvalidOperationException("Did not dock after inactivity");
+        {
+            object? Field(string name)=>typeof(PetWindow).GetField(name,flags)?.GetValue(pet);
+            throw new InvalidOperationException($"Dock check: visible={pet.IsVisible}, docked={pet.IsDocked}, action={player.Action}, size={size}->{pet.ClientSize}, last={Field("lastInteraction"):O}, now={DateTimeOffset.Now:O}, pet={Field("pointerOnPet")}, panel={Field("pointerOnDashboard")}, moving={Field("moveRequested")}, settings={Field("settings")!=null}, timer={((DispatcherTimer)Field("timer")!).IsEnabled}");
+        }
         var area=pet.Screens.ScreenFromPoint(home)!.WorkingArea;
         var bottom=pet.Position.Y+PixelSize.FromSize(pet.ClientSize,pet.RenderScaling).Height;
         if(Math.Abs(bottom-area.Bottom)>1)throw new InvalidOperationException($"Expected bottom {area.Bottom}, got {bottom}");
@@ -205,10 +208,29 @@ sealed class QuotaSmoke : Application
         CheckTrayOnly(settings);
         settings.Width=1120;
         settings.Height=1080;
-        foreach(var name in new[]{"AI","Widgets"})
+        foreach(var name in new[]{"AI","Widgets","Pets"})
         {
             typeof(SettingsWindow).GetMethod("ShowPage",flags)!.Invoke(settings,[name]);
             await Task.Delay(600);
+            if(name=="Pets")
+            {
+                var editor=vm.PetEditor;
+                for(int i=0;i<100 && editor.IsBusy;i++)await Task.Delay(100);
+                if(!editor.LastOperationSucceeded || editor.Pets.Count(p=>p.IsReadOnly)!=3)
+                    throw new InvalidOperationException("Missing bundled pets: "+editor.Status);
+                foreach(var key in new[]{"aozaki-aoko-edge","ryoma-echizen"})
+                {
+                    var entry=editor.Pets.Single(p=>p.Id==key);
+                    await editor.SelectPetAsync(entry.Directory);
+                    await editor.ActivateAsync();
+                    editor.SelectAction("Hidden");
+                    await Task.Delay(850);
+                    if(editor.ActiveDirectory!=entry.Directory || editor.Issues.Count!=0 || editor.SelectedAction!="Hidden")
+                        throw new InvalidOperationException("Failed to switch to "+key);
+                    Capture(settings,key);
+                }
+                Console.WriteLine("Both included pets selected and activated, Hidden preview selected");
+            }
             Capture(settings,name);
             if(name=="AI")
             {

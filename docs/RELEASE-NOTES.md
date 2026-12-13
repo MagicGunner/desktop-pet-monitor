@@ -1,9 +1,10 @@
-# DesktopPet Monitor v0.4.2
+# DesktopPet Monitor v0.5.0
 
-- AI 额度改为按需查询。鼠标悬停仅展示本次运行中上次刷新的结果，点击面板右上角的刷新按钮或设置 → AI 中的刷新按钮才调用已启用的服务。移除旧版轮询开关和间隔。启动、固定面板、后台运行和重复悬停均不触发查询。
-- Windows 桌宠、监控面板和设置窗口不再占用任务栏。点击系统托盘中的桌宠图标可打开设置，右键菜单提供显示、隐藏与退出。托盘图标可能位于系统折叠菜单中。
-- 保留对称额度环、本地重置倒计时、系统监控、邮件后台同步及提醒。macOS 应用包使用菜单栏模式。
+- 新增越前龙马和苍崎青子 · 暮光两套内置角色。各有 9 个透明 PNG 动作，包括贴边打盹。全新安装默认使用龙马，已有角色选择保持不变。
+- 在设置 → 角色中选择角色，点击「启用并设为默认」。想调整动作时选择「创建可编辑副本」。
+- 常态桌宠缩小 25%。默认闲置 3 分钟后停在屏幕底边，点击或悬停片刻返回。设置 → 通用 → 闲置贴边可调整等待时间、边缘、位置和尺寸。托盘菜单可立即贴边。
+- 保留 Orbit、手动刷新 AI 额度和托盘模式。
 
-AI quota is refreshed only on a manual click. The pet, dashboard and settings stay off the Windows taskbar. Use the tray icon to reopen settings or exit. Email, reminders and system monitoring continue as before.
+Ryoma and Aoko are included alongside Orbit. Both new pets have nine animations including a dedicated docked pose. Choose a pet in Settings → Pets or make an editable copy. Adjust idle docking in General. Hover briefly or click to wake.
 
-Both self-contained ZIPs are unsigned. The macOS ARM64 app is not notarized. Manual macOS menu bar and Dock verification is pending.
+The character packs are unofficial fan artwork. See DISTRIBUTION.md for attribution. Both builds are unsigned. macOS ARM64 is not notarized and manual macOS desktop testing remains pending.
