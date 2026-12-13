@@ -34,11 +34,16 @@ public sealed class PetResourceService(SettingsStore store) : IPetResourceServic
             {
                 var valid=source.Frames.GetValueOrDefault(pair.Key)??[];pair.Value.Frames=[];
                 var actionDir="frames/"+Guid.NewGuid().ToString("N");pair.Value.FrameDirectory=actionDir;
+                // Held poses repeat frame references. Keep their timing without copying or decoding duplicates.
+                var copied=new Dictionary<string,string>(StringComparer.Ordinal);
                 for(int i=0;i<valid.Count;i++)
                 {
-                    token.ThrowIfCancellationRequested();var relative=$"{actionDir}/{i+1:0000}.png";var target=PetLibrary.SafePath(stage,relative);Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    token.ThrowIfCancellationRequested();
+                    if(copied.TryGetValue(valid[i].Path,out var existing)){pair.Value.Frames.Add(existing);continue;}
+                    var relative=$"{actionDir}/{i+1:0000}.png";var target=PetLibrary.SafePath(stage,relative);Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                     var original=PetLibrary.SafePath(source.Directory,valid[i].Path);total+=new FileInfo(original).Length;if(total>MaxBytes)throw new InvalidDataException("Character exceeds 256 MB");
                     File.Copy(original,target);pair.Value.Frames.Add(relative);
+                    copied.Add(valid[i].Path,relative);
                 }
             }
             WriteManifest(stage,m);token.ThrowIfCancellationRequested();Directory.Move(stage,destination);

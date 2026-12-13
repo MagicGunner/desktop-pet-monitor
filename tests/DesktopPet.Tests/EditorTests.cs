@@ -10,6 +10,60 @@ public sealed class EditorTests : IDisposable
     readonly string root=Path.Combine(Path.GetTempPath(),"PetEditor-"+Guid.NewGuid());
     sealed class Sampler:ISystemMetrics {public Task<IReadOnlyDictionary<string,MetricValue>> SampleAsync(CancellationToken token)=>Task.FromResult<IReadOnlyDictionary<string,MetricValue>>(new Dictionary<string,MetricValue>());}
     MonitorViewModel Owner(){var s=new SettingsStore(root);return new(s,new(s),new Sampler(),new(),[]);}
+    [Fact] public async Task BuiltInsAreReadyOnFirstLaunchAndHavePortableSelections()
+    {
+        using var owner=Owner();
+        var editor=owner.PetEditor;
+        await editor.InitializeAsync();
+        Assert.True(editor.LastOperationSucceeded,editor.Status);
+        Assert.Equal("ryoma-echizen",editor.Resource!.Manifest.Id);
+        Assert.Equal(new[]{"ryoma-echizen","aozaki-aoko-edge","orbit"},editor.Pets.Select(p=>p.Id));
+        foreach(var pet in editor.Pets)
+        {
+            Assert.True(pet.IsReadOnly);
+            Assert.True(File.Exists(pet.ThumbnailPath));
+            await editor.SelectPetAsync(pet.Directory);
+            Assert.True(editor.LastOperationSucceeded,editor.Status);
+            Assert.False(editor.CanEdit);
+            await editor.ActivateAsync();
+            Assert.Equal("builtin:"+pet.Id,owner.Store.Load().PetDirectory);
+            Assert.Equal(pet.Directory,editor.ActiveDirectory);
+            Assert.Empty(editor.Issues);
+            if(pet.Id=="orbit")continue;
+            foreach(var action in Enum.GetNames<PetState>().Append("Hidden"))
+            {
+                editor.SelectAction(action);
+                Assert.Equal(action,editor.SelectedAction);
+                Assert.True(editor.Frames.Select(f=>f.Path).Distinct().Count()>=2);
+                Assert.All(editor.Frames,f=>Assert.True(f.HasAlpha && f.Width==512 && f.Height==512));
+            }
+        }
+        owner.Settings.PetDirectory="";
+        Assert.Equal(PetEditorViewModel.BundledDirectory,editor.ActiveDirectory);
+        owner.Settings.PetDirectory="builtin:../other";
+        Assert.Equal(PetEditorViewModel.BundledDirectory,editor.ActiveDirectory);
+    }
+
+    [Fact] public async Task BuiltInCopyIsIndependentAndActivationSurvivesRestart()
+    {
+        using var owner=Owner();
+        var editor=owner.PetEditor;
+        await editor.InitializeAsync();
+        var aoko=editor.Pets.Single(p=>p.Id=="aozaki-aoko-edge");
+        await editor.SelectPetAsync(aoko.Directory);
+        await editor.ActivateAsync();
+        await editor.DeletePetAsync();
+        Assert.False(editor.LastOperationSucceeded);
+        await editor.ImportFolderAsync(aoko.Directory);
+        Assert.True(editor.CanEdit);
+        Assert.NotEqual(aoko.Directory,editor.Resource!.Directory);
+        await editor.DeleteActionAsync();
+        Assert.Equal(8,editor.Actions.Count);
+        using var again=new MonitorViewModel(owner.Store,new(owner.Store),new Sampler(),owner.Store.Load(),[]);
+        await again.PetEditor.InitializeAsync();
+        Assert.Equal(aoko.Directory,again.PetEditor.Resource!.Directory);
+        Assert.Equal(9,again.PetEditor.Actions.Count);
+    }
     string Png(string name,int width){var file=Path.Combine(root,name);using var bitmap=new SKBitmap(width,4);bitmap.Erase(SKColors.Teal);using var image=SKImage.FromBitmap(bitmap);using var data=image.Encode(SKEncodedImageFormat.Png,100);File.WriteAllBytes(file,data.ToArray());return file;}
     [Fact] public async Task ReorderingVisibleFramesIgnoresDamagedFrameIndices()
     {

@@ -28,10 +28,12 @@ sealed class CountingProvider(string id) : IAiUsageProvider
 sealed class QuotaSmoke : Application
 {
     static string output="";
+    static string? petZip;
     static readonly CountingProvider codex=new("codex"), agy=new("antigravity");
     [STAThread] public static int Main(string[] args)
     {
         output=Path.GetFullPath(args[0]);
+        petZip=args.ElementAtOrDefault(1);
         Directory.CreateDirectory(output);
         return AppBuilder.Configure<QuotaSmoke>().UsePlatformDetect().StartWithClassicDesktopLifetime([]);
     }
@@ -61,6 +63,7 @@ sealed class QuotaSmoke : Application
             try
             {
                 await Exercise(pet,vm,app);
+                if(petZip!=null)await ExerciseDock(pet,vm,app,petZip);
                 app.Shutdown(0);
             }
             catch(Exception e){Console.Error.WriteLine(e);app.Shutdown(2);}
@@ -77,6 +80,73 @@ sealed class QuotaSmoke : Application
         using var bitmap=new RenderTargetBitmap(PixelSize.FromSize(content.Bounds.Size,w.RenderScaling),new Vector(dpi,dpi));
         bitmap.Render(content);
         bitmap.Save(Path.Combine(output,name+".png"),PngBitmapEncoderOptions.Default);
+    }
+
+    static async Task ExerciseDock(PetWindow pet,MonitorViewModel vm,IClassicDesktopStyleApplicationLifetime app,string zip)
+    {
+        var resource=await new PetResourceService(vm.Store).ImportZipAsync(zip);
+        if(resource.Issues.Count!=0 || PetDock.Action(resource.Manifest)!="Hidden")
+            throw new InvalidDataException("Expected a clean ZIP with animated Hidden frames");
+        Console.WriteLine($"Imported {resource.Manifest.Actions.Count} actions, {resource.Frames["Hidden"].Count} Hidden frames");
+        var s=vm.Settings;
+        s.PetDirectory=resource.Directory;
+        s.DockAfterSeconds=5;
+        s.DockEdge=DockEdge.Bottom;
+        s.AutoDock=true;
+        vm.Save();
+        pet.ReloadPet();
+        await Task.Delay(1600);
+        var home=pet.Position;
+        var size=pet.ClientSize;
+        Capture(pet,"normal");
+        var flags=BindingFlags.NonPublic|BindingFlags.Instance;
+        var hover=typeof(PetWindow).GetMethod("OnPetPointer",flags)!;
+        hover.Invoke(pet,[false]);
+        await Task.Delay(5600);
+        var player=(AnimationPlayer)typeof(PetWindow).GetField("player",flags)!.GetValue(pet)!;
+        if(!pet.IsDocked || player.Action!="Hidden" || pet.ClientSize.Width>=size.Width)
+        {
+            object? Field(string name)=>typeof(PetWindow).GetField(name,flags)?.GetValue(pet);
+            throw new InvalidOperationException($"Dock check: visible={pet.IsVisible}, docked={pet.IsDocked}, action={player.Action}, size={size}->{pet.ClientSize}, last={Field("lastInteraction"):O}, now={DateTimeOffset.Now:O}, pet={Field("pointerOnPet")}, panel={Field("pointerOnDashboard")}, moving={Field("moveRequested")}, settings={Field("settings")!=null}, timer={((DispatcherTimer)Field("timer")!).IsEnabled}");
+        }
+        var area=pet.Screens.ScreenFromPoint(home)!.WorkingArea;
+        var bottom=pet.Position.Y+PixelSize.FromSize(pet.ClientSize,pet.RenderScaling).Height;
+        if(Math.Abs(bottom-area.Bottom)>1)throw new InvalidOperationException($"Expected bottom {area.Bottom}, got {bottom}");
+        var shown=pet.PresentedFrames;
+        Capture(pet,"docked");
+        await Task.Delay(2600);
+        Capture(pet,"asleep");
+        if(pet.PresentedFrames==shown)throw new InvalidOperationException("Hidden pose did not animate");
+        vm.Save();
+        var saved=vm.Store.Load();
+        if(saved.X!=home.X||saved.Y!=home.Y)throw new InvalidOperationException("Dock position persisted");
+        Console.WriteLine($"Docked {size} -> {pet.ClientSize} at {pet.Position}. Frames advanced {pet.PresentedFrames-shown}");
+        hover.Invoke(pet,[true]);
+        await Task.Delay(800);
+        if(pet.IsDocked||pet.Position!=home||pet.ClientSize!=size||player.Action=="Hidden")
+            throw new InvalidOperationException("Failed to wake at original position");
+        foreach(var edge in new[]{ DockEdge.Left, DockEdge.Right, DockEdge.Top })
+        {
+            s.DockEdge=edge;
+            typeof(PetWindow).GetMethod("DockPet",flags)!.Invoke(pet,null);
+            await Task.Delay(450);
+            var px=PixelSize.FromSize(pet.ClientSize,pet.RenderScaling);
+            var (x,y)=PetDock.Position(edge,s.DockPositionPercent,area.X,area.Y,area.Width,area.Height,px.Width,px.Height);
+            if(Math.Abs(pet.Position.X-x)>1 || Math.Abs(pet.Position.Y-y)>1)
+                throw new InvalidOperationException($"Wrong {edge} position: {pet.Position}");
+            Capture(pet,edge.ToString());
+            typeof(PetWindow).GetMethod("WakePet",flags)!.Invoke(pet,null);
+            await Task.Delay(400);
+            if(pet.Position!=home)throw new InvalidOperationException("Drift after repeated docking");
+        }
+        s.DockEdge=DockEdge.Bottom;
+        pet.OpenSettings();
+        await Task.Delay(600);
+        var settings=app.Windows.OfType<SettingsWindow>().Single();
+        Capture(settings,"docking-settings");
+        settings.Close();
+        CheckCalls(2);
+        Console.WriteLine("Restored home and size. No additional quota queries.");
     }
     [DllImport("user32.dll", EntryPoint="GetWindowLongPtrW")]
     static extern nint GetStyle(nint handle,int index);
@@ -138,10 +208,29 @@ sealed class QuotaSmoke : Application
         CheckTrayOnly(settings);
         settings.Width=1120;
         settings.Height=1080;
-        foreach(var name in new[]{"AI","Widgets"})
+        foreach(var name in new[]{"AI","Widgets","Pets"})
         {
             typeof(SettingsWindow).GetMethod("ShowPage",flags)!.Invoke(settings,[name]);
             await Task.Delay(600);
+            if(name=="Pets")
+            {
+                var editor=vm.PetEditor;
+                for(int i=0;i<100 && editor.IsBusy;i++)await Task.Delay(100);
+                if(!editor.LastOperationSucceeded || editor.Pets.Count(p=>p.IsReadOnly)!=3)
+                    throw new InvalidOperationException("Missing bundled pets: "+editor.Status);
+                foreach(var key in new[]{"aozaki-aoko-edge","ryoma-echizen"})
+                {
+                    var entry=editor.Pets.Single(p=>p.Id==key);
+                    await editor.SelectPetAsync(entry.Directory);
+                    await editor.ActivateAsync();
+                    editor.SelectAction("Hidden");
+                    await Task.Delay(850);
+                    if(editor.ActiveDirectory!=entry.Directory || editor.Issues.Count!=0 || editor.SelectedAction!="Hidden")
+                        throw new InvalidOperationException("Failed to switch to "+key);
+                    Capture(settings,key);
+                }
+                Console.WriteLine("Both included pets selected and activated, Hidden preview selected");
+            }
             Capture(settings,name);
             if(name=="AI")
             {

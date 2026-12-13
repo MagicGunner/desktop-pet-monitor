@@ -153,7 +153,8 @@ public static class PetManifestCodec
         public int? Priority {get;set;}
     }
     public static IEnumerable<string> PngFiles(string directory)=>Directory.GetFiles(directory).Where(f=>Path.GetExtension(f).Equals(".png",StringComparison.OrdinalIgnoreCase)).Order(NaturalFileComparer.Instance);
-    public static string CanonicalAction(string action)=>Enum.TryParse<PetState>(action,true,out var state)?state.ToString():action;
+    public static string CanonicalAction(string action)=>action.Equals("Hidden",StringComparison.OrdinalIgnoreCase)
+        ? "Hidden" : Enum.TryParse<PetState>(action,true,out var state)?state.ToString():action;
     public static int DefaultPriority(string state)=>CanonicalAction(state) switch {"Warning"=>100,"Happy"=>70,"Interaction"=>60,"Working"=>40,"Thinking"=>30,"Walk"=>20,"Sleep"=>5,_=>0};
     public static void Validate(PetManifest m)
     {

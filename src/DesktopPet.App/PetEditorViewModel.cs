@@ -20,8 +20,23 @@ public sealed class PetEditorViewModel : ObservableObject
     public bool LastOperationSucceeded {get;private set;}
     public string Status {get;private set;}="";
     public bool CanEdit=>Resource is {} r&&Pets.Any(p=>p.Directory==r.Directory&&!p.IsReadOnly);
-    public string ActiveDirectory=>string.IsNullOrEmpty(owner.Settings.PetDirectory)?BundledDirectory:owner.Settings.PetDirectory;
-    public static string BundledDirectory=>Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit");
+    static readonly string[] Bundles = ["ryoma-echizen", "aozaki-aoko-edge", "orbit"];
+    static string BundlePath(string key) => Path.Combine(AppContext.BaseDirectory,"assets","pets",key);
+    public static string BundledDirectory => BundlePath("orbit");
+    public string ActiveDirectory
+    {
+        get
+        {
+            var selected = owner.Settings.PetDirectory;
+            // Empty settings from earlier versions selected Orbit. Never resolve arbitrary IDs as paths.
+            if (string.IsNullOrWhiteSpace(selected)) return BundledDirectory;
+            if (selected.StartsWith("builtin:",StringComparison.Ordinal))
+                return Bundles.Contains(selected[8..]) ? BundlePath(selected[8..]) : BundledDirectory;
+            if (selected.Replace('\\','/').EndsWith("/assets/pets/orbit",StringComparison.OrdinalIgnoreCase))
+                return BundledDirectory;
+            return selected;
+        }
+    }
     public event Action? Changed;
     public event Action? ResourceChanged;
     public event Action? ActivePetChanged;
@@ -29,8 +44,26 @@ public sealed class PetEditorViewModel : ObservableObject
     public Task InitializeAsync()=>Run(async()=>{await RefreshList();await Select(ActiveDirectory);});
     async Task RefreshList()
     {
-        var imported=await resources.ListAsync();Pets.Clear();
-        var demo=PetManifestCodec.Read(BundledDirectory);Pets.Add(new(BundledDirectory,demo.Id,demo.Name,demo.Actions.Count,Path.Combine(BundledDirectory,demo.Actions.Values.First().Frames[0]),true));
+        var imported=await resources.ListAsync();
+        var builtIns=await Task.Run(() =>
+        {
+            var list=new List<PetSummary>();
+            foreach(var key in Bundles)
+            {
+                var dir=BundlePath(key);
+                try
+                {
+                    var pet=PetManifestCodec.Read(dir);
+                    var thumb=pet.Actions.Values.SelectMany(a=>a.Frames).Select(f=>PetLibrary.SafePath(dir,f)).FirstOrDefault(File.Exists);
+                    if(thumb!=null)list.Add(new(dir,key,pet.Name,pet.Actions.Count,thumb,true));
+                }
+                catch(Exception e) when(e is IOException or InvalidDataException or System.Text.Json.JsonException or ArgumentException)
+                {owner.Store.Log($"Built-in {key} unavailable: {e.GetType().Name}");}
+            }
+            return list;
+        });
+        Pets.Clear();
+        foreach(var item in builtIns)Pets.Add(item);
         foreach(var item in imported)Pets.Add(item);
     }
     public Task SelectPetAsync(string directory)=>Run(()=>Select(directory));
@@ -47,7 +80,16 @@ public sealed class PetEditorViewModel : ObservableObject
     public Task MoveFrameAsync(int from,int to)=>Run(async()=>{RequireEditable();if(Action is not {} a||from<0||to<0||from>=Frames.Count||to>=Frames.Count)return;var ordered=Frames.Select(f=>f.Path).ToList();var frame=ordered[from];ordered.RemoveAt(from);ordered.Insert(to,frame);a.Frames=ordered;Resource=await resources.SaveAsync(Resource!.Directory,Resource.Manifest);ResourceChanged?.Invoke();ReloadActive();});
     public Task DeleteActionAsync()=>Run(async()=>{RequireEditable();Resource=await resources.DeleteActionAsync(Resource!.Directory,SelectedAction);SelectedAction=Resource.Manifest.Actions.Keys.First();await RefreshList();ResourceChanged?.Invoke();ReloadActive();});
     public Task DeletePetAsync()=>Run(async()=>{RequireEditable();var dir=Resource!.Directory;await resources.DeleteAsync(dir);if(ActiveDirectory==dir){owner.Settings.PetDirectory="";owner.Save();ActivePetChanged?.Invoke();}await RefreshList();await Select(ActiveDirectory);});
-    public Task ActivateAsync()=>Run(()=>{if(Resource is null)return Task.CompletedTask;owner.Settings.PetDirectory=Resource.Directory;owner.Save();ActivePetChanged?.Invoke();ResourceChanged?.Invoke();return Task.CompletedTask;});
+    public Task ActivateAsync()=>Run(()=>
+    {
+        if(Resource is null)return Task.CompletedTask;
+        var key=Bundles.FirstOrDefault(k=>BundlePath(k)==Resource.Directory);
+        owner.Settings.PetDirectory=key is null ? Resource.Directory : "builtin:"+key;
+        owner.Save();
+        ActivePetChanged?.Invoke();
+        ResourceChanged?.Invoke();
+        return Task.CompletedTask;
+    });
     void ReloadActive(){if(Resource?.Directory==ActiveDirectory)ActivePetChanged?.Invoke();}
     void RequireEditable(){if(!CanEdit)throw new InvalidOperationException("Import a copy to edit / 请先导入副本再编辑");}
     async Task Run(Func<Task> work)

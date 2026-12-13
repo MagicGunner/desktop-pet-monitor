@@ -43,7 +43,7 @@ public sealed partial class PetWindow : Window
         Title="DesktopPet Monitor";WindowDecorations=WindowDecorations.None;Background=Brushes.Transparent;
         TransparencyLevelHint=[WindowTransparencyLevel.Transparent];CanResize=false;ShowInTaskbar=false;Width=480;Height=280;
         sprite=new PetSprite(pet);
-        Content=pet;
+        Content=new Border{Child=pet,RenderTransform=edgeRotation};
         dashboard=new DashboardWindow(vm, OpenSettings, TogglePin);
         sprite.Changed+=()=>{if(sprite.Error is {} error)dashboard.SetStatus(error);};
         dashboard.PointerEntered+=(_,_)=>{if(!verifyingDashboard)OnDashboardPointer(true);};
@@ -62,6 +62,7 @@ public sealed partial class PetWindow : Window
                 hideDashboard.Stop();
                 dashboard.Hide();
                 timer.Stop();
+                wakeDelay.Stop();
             }
             else if(e.Property==IsVisibleProperty&&opened)
             {
@@ -70,12 +71,14 @@ public sealed partial class PetWindow : Window
                 ShowDashboard();
             }
         };
-        ScalingChanged+=(_,_)=>dashboard.Reposition(this);
+        ScalingChanged+=(_,_)=>{if(IsDocked)PlaceAtEdge();else dashboard.Reposition(this);};
+        wakeDelay.Tick+=(_,_)=>{wakeDelay.Stop();if(pointerOnPet&&IsDocked)WakePet();};
 
         pet.PointerPressed+=(_,e)=>{
             lastInteraction=DateTimeOffset.Now;
             var buttons=e.GetCurrentPoint(pet).Properties;
             if(buttons.IsRightButtonPressed){OpenSettings();return;}
+            if(IsDocked){WakePet();return;}
             manualUntil=DateTimeOffset.UtcNow.AddSeconds(1);
             SetState(PetState.Interaction,true);
             if(!vm.Settings.Locked&&buttons.IsLeftButtonPressed)
@@ -90,7 +93,7 @@ public sealed partial class PetWindow : Window
         var context=new ContextMenu();context.Items.Add(new MenuItem{Header="设置 / Settings",Command=new CommunityToolkit.Mvvm.Input.RelayCommand(OpenSettings)});ContextMenu=context;
         PositionChanged+=(_,_)=>{
             dashboard.Reposition(this);
-            if(verifyingDashboard)return;
+            if(verifyingDashboard||IsDocked)return;
             if(moveRequested)
             {
                 lastInteraction=DateTimeOffset.Now;
@@ -102,6 +105,7 @@ public sealed partial class PetWindow : Window
         savePosition.Tick+=(_,_)=>{
             savePosition.Stop();
             moveRequested=false;
+            if(IsDocked)return;
             ClampPosition();
             vm.Settings.X=Position.X;
             vm.Settings.Y=Position.Y;
@@ -112,7 +116,7 @@ public sealed partial class PetWindow : Window
         vm.PetEditor.ActivePetChanged+=ReloadPet;
         ConnectAssistant();
         vm.Store.Log("Building tray");BuildTray();vm.Store.Log("Tray ready");Opened+=(_,_)=>{if(opened)return;vm.Store.Log("Window opened");opened=true;Apply();Position=new(vm.Settings.X,vm.Settings.Y);ClampPosition();timer.Start();vm.Start();ReloadPet();};
-        Closed+=(_,_)=>{closed=true;hideDashboard.Stop();dashboard.Dispose();timer.Stop();savePosition.Stop();sprite.Dispose();vm.Dispose();};
+        Closed+=(_,_)=>{closed=true;if(IsDocked)Screens.Changed-=ScreenLayoutChanged;wakeDelay.Stop();hideDashboard.Stop();dashboard.Dispose();timer.Stop();savePosition.Stop();sprite.Dispose();vm.Dispose();};
         vm.Store.Log("Window constructor end");
     }
     public static Button Button(string text,Action action){var b=new Button{Content=text};b.Click+=(_,_)=>action();return b;}
@@ -120,7 +124,9 @@ public sealed partial class PetWindow : Window
     {
         var menu=new NativeMenu();
         void Item(string name,Action action){var item=new NativeMenuItem(name);item.Click+=(_,_)=>action();menu.Add(item);}
-        Item("设置 / Settings",OpenSettings);Item("显示 / Show",()=>{Show();vm.Settings.ClickThrough=false;Apply();});Item("隐藏 / Hide",Hide);
+        Item("设置 / Settings",OpenSettings);Item("显示 / Show",()=>{Show();vm.Settings.ClickThrough=false;WakePet();Apply();});
+        Item("立即贴边 / Dock now",()=>{Show();DockPet();});
+        Item("隐藏 / Hide",Hide);
         Item("通知 / Notifications",()=>{OpenSettings();settings?.ShowPage("Notifications");});
         Item("面板 / Panel",()=>{vm.Settings.PanelVisible=!vm.Settings.PanelVisible;Apply();vm.Save();});
         Item("退出 / Exit",()=>{vm.Save();(Application.Current!.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();});
@@ -129,10 +135,11 @@ public sealed partial class PetWindow : Window
     }
     public void OpenSettings()
     {
+        WakePet();
         if(settings is null)
         {
             settings=new(vm,this);
-            settings.Closed+=(_,_)=>{settings=null;Topmost=vm.Settings.Topmost;dashboard.Topmost=Topmost;ShowDashboard();};
+            settings.Closed+=(_,_)=>{settings=null;lastInteraction=DateTimeOffset.Now;Topmost=vm.Settings.Topmost;dashboard.Topmost=Topmost;ShowDashboard();};
         }
         Topmost=false;
         dashboard.Topmost=false;
@@ -144,13 +151,16 @@ public sealed partial class PetWindow : Window
     {
         SettingsStore.Normalize(vm.Settings);Topmost=vm.Settings.Topmost&&settings?.IsVisible!=true;Opacity=vm.Settings.Opacity;
         Application.Current!.RequestedThemeVariant=vm.Settings.LightTheme?Avalonia.Styling.ThemeVariant.Light:Avalonia.Styling.ThemeVariant.Dark;
-        var canvasScale=Math.Min(1,300/Math.Max(manifest.Width,manifest.Height));
-        Width=manifest.Width*canvasScale*vm.Settings.Scale;
-        Height=manifest.Height*canvasScale*vm.Settings.Scale;
+        SizePet();
         timer.Interval=TimeSpan.FromSeconds(1d/vm.Settings.Fps);
-        PlatformWindow.SetClickThrough(this,vm.Settings.ClickThrough&&!HoverEnabled);
+        PlatformWindow.SetClickThrough(this,!IsDocked&&vm.Settings.ClickThrough&&!HoverEnabled);
         dashboard.Topmost=Topmost;
         dashboard.Configure();
+        if(IsDocked)
+        {
+            if(!vm.Settings.AutoDock && settings?.IsVisible==true) WakePet();
+            else { PlaceAtEdge(); return; }
+        }
         ClampPosition();
         if(!vm.Settings.PanelVisible)dashboard.Hide();
         else
@@ -172,7 +182,7 @@ public sealed partial class PetWindow : Window
 
     void ShowDashboard()
     {
-        if(!opened||!IsVisible||!vm.Settings.PanelVisible||
+        if(IsDocked||!opened||!IsVisible||!vm.Settings.PanelVisible||
            (HoverEnabled&&!pointerOnPet&&!pointerOnDashboard&&!vm.Settings.PanelPinned))return;
         hideDashboard.Stop();
         if(!dashboard.IsVisible)dashboard.Reveal(this);
@@ -189,6 +199,12 @@ public sealed partial class PetWindow : Window
     void OnPetPointer(bool entered)
     {
         pointerOnPet=entered;
+        if(IsDocked)
+        {
+            if(entered)wakeDelay.Start();else wakeDelay.Stop();
+            return;
+        }
+        lastInteraction=DateTimeOffset.Now;
         if(entered)
         {
             hideDashboard.Stop();
@@ -200,6 +216,7 @@ public sealed partial class PetWindow : Window
     void OnDashboardPointer(bool entered)
     {
         pointerOnDashboard=entered;
+        lastInteraction=DateTimeOffset.Now;
         if(entered)hideDashboard.Stop();
         else ScheduleHide();
     }
@@ -274,13 +291,14 @@ public sealed partial class PetWindow : Window
 
     public async void ReloadPet()
     {
+        WakePet();
         var version=++loadVersion;
-        var path=string.IsNullOrWhiteSpace(vm.Settings.PetDirectory)?Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit"):vm.Settings.PetDirectory;
+        var path=vm.PetEditor.ActiveDirectory;
         PetAssets next;
         try
         {
             try{next=await PetAssets.LoadAsync(path);}
-            catch(Exception e){vm.Store.Log("Pet fallback: "+e.GetType().Name);next=await PetAssets.LoadAsync(Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit"));}
+            catch(Exception e){vm.Store.Log("Pet fallback: "+e.GetType().Name);next=await PetAssets.LoadAsync(PetEditorViewModel.BundledDirectory);}
         }
         catch(Exception e){vm.Store.Log("Pet load failed: "+e.GetType().Name);dashboard.SetStatus("角色加载失败 / Pet load failed");return;}
         if(closed||version!=loadVersion){next.Dispose();return;}
@@ -293,6 +311,11 @@ public sealed partial class PetWindow : Window
     }
     public void SetState(PetState next,bool force=false)
     {
+        if(IsDocked)
+        {
+            if(next is not (PetState.Happy or PetState.Interaction))continuousState=next;
+            return;
+        }
         if(next is PetState.Happy or PetState.Interaction)player.Trigger(next.ToString(),force);
         else{continuousState=next;player.SetPersistent(EffectiveAction());}
         DrawFrame();
@@ -300,7 +323,15 @@ public sealed partial class PetWindow : Window
     void Animate()
     {
         var now=animationClock.Elapsed;var delta=now-lastTick;lastTick=now;if(!IsVisible)return;
-        player.SetPersistent(EffectiveAction());player.Speed=vm.Settings.Speed;player.Advance(delta);DrawFrame();
+        if(!IsDocked && vm.Settings.AutoDock && !verifyingDashboard && !moveRequested &&
+           !pointerOnPet && !pointerOnDashboard && settings?.IsVisible!=true && bubble is null &&
+           (DateTimeOffset.Now-lastInteraction).TotalSeconds>=vm.Settings.DockAfterSeconds)
+        {
+            DockPet();
+            return;
+        }
+        if(!IsDocked)player.SetPersistent(EffectiveAction());
+        player.Speed=vm.Settings.Speed;player.Advance(delta);DrawFrame();
     }
     string EffectiveAction()=>continuousState!=PetState.Idle?continuousState.ToString():DateTimeOffset.Now<movingUntil?"Walk":(DateTimeOffset.Now-lastInteraction).TotalSeconds>=vm.Settings.SleepAfterSeconds?"Sleep":manifest.DefaultState;
     void DrawFrame()
@@ -313,7 +344,7 @@ public sealed partial class PetWindow : Window
     void ClampPosition()
     {
         var screen=Screens.ScreenFromPoint(Position)??Screens.Primary;if(screen is null)return;
-        var area=screen.WorkingArea;var width=(int)(Bounds.Width*screen.Scaling);var height=(int)(Bounds.Height*screen.Scaling);
+        var area=screen.WorkingArea;var width=(int)Math.Ceiling(Width*screen.Scaling);var height=(int)Math.Ceiling(Height*screen.Scaling);
         var p=new PixelPoint(Math.Clamp(Position.X,area.X,Math.Max(area.X,area.Right-width)),Math.Clamp(Position.Y,area.Y,Math.Max(area.Y,area.Bottom-height)));
         if(p!=Position)Position=p;
     }

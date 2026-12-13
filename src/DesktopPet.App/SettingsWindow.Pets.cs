@@ -154,6 +154,11 @@ public sealed partial class SettingsWindow
         var activateBtn = AsyncButton("✓ " + L("启用并设为默认", "Use as default"), e.ActivateAsync, styleClass: "primary");
         var deletePetBtn = AsyncButton(L("删除角色", "Delete character"), e.DeletePetAsync, styleClass: "danger");
         center.Children.Add(EqualRow(activateBtn, deletePetBtn));
+        var copyPetBtn = AsyncButton(L("创建可编辑副本", "Create editable copy"), async () =>
+        {
+            if (e.Resource is { } pet && !e.CanEdit) await e.ImportFolderAsync(pet.Directory);
+        });
+        center.Children.Add(copyPetBtn);
 
         center.Children.Add(Divider());
         center.Children.Add(new TextBlock
@@ -204,6 +209,8 @@ public sealed partial class SettingsWindow
             cards.IsEnabled = !e.IsBusy;
             properties.IsEnabled = e.CanEdit && !e.IsBusy;
             deletePetBtn.IsEnabled = e.CanEdit && !e.IsBusy;
+            copyPetBtn.IsVisible = e.Resource is not null && !e.CanEdit;
+            copyPetBtn.IsEnabled = !e.IsBusy;
             moveUpBtn.IsEnabled = e.CanEdit && !e.IsBusy && e.Frames.Count > 1;
             moveDownBtn.IsEnabled = e.CanEdit && !e.IsBusy && e.Frames.Count > 1;
             var isAlreadyActive = e.Resource is { } res && res.Directory == e.ActiveDirectory;
@@ -390,7 +397,7 @@ public sealed partial class SettingsWindow
                     Padding = new Thickness(10, 8),
                     Child = new TextBlock
                     {
-                        Text = L("内置示例角色为只读。导入文件夹/ZIP 可创建自由编辑的副本。", "Built-in demo character is read-only. Import a folder or ZIP to edit."),
+                        Text = L("内置角色可以直接启用。若要修改动作，请先创建可编辑副本。", "Use this built-in pet directly or create an editable copy to change its actions."),
                         FontSize = 11,
                         Foreground = palette.AccentBright,
                         TextWrapping = TextWrapping.Wrap,
@@ -424,7 +431,7 @@ public sealed partial class SettingsWindow
             var actionNameBox = new TextBox
             {
                 Text = e.SelectedAction,
-                PlaceholderText = L("动作名称（如 Idle / Walk / Thinking）", "Action name (e.g. Idle, Walk, Thinking)"),
+                PlaceholderText = L("动作名称（贴边动画填 Hidden）", "Action name (Hidden for edge docking)"),
                 MinHeight = 34,
             };
             properties.Children.Add(actionNameBox);

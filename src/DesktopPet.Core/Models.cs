@@ -69,12 +69,17 @@ public sealed class RuleConfig
 public sealed class AppSettings
 {
     public int SchemaVersion { get; set; } = 1;
-    public string PetDirectory { get; set; } = "";
+    public string PetDirectory { get; set; } = "builtin:ryoma-echizen";
     public double Scale { get; set; } = 1;
     public double Opacity { get; set; } = 1;
     public double Speed { get; set; } = 1;
     public int Fps { get; set; } = 30;
     public int SleepAfterSeconds { get; set; } = 300;
+    public bool AutoDock { get; set; } = true;
+    public int DockAfterSeconds { get; set; } = 180;
+    public DockEdge DockEdge { get; set; } = DockEdge.Bottom;
+    public int DockPositionPercent { get; set; } = 85;
+    public int DockSizePercent { get; set; } = 50;
     public int X { get; set; } = 120;
     public int Y { get; set; } = 120;
     public bool Topmost { get; set; } = true;

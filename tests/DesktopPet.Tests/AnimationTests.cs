@@ -9,6 +9,55 @@ public sealed class AnimationTests : IDisposable
 {
     readonly string root=Path.Combine(Path.GetTempPath(),"PetAnimation-"+Guid.NewGuid());
     PetResourceService Service=>new(new SettingsStore(Path.Combine(root,"data")));
+    [Fact] public async Task HiddenPoseKeepsTimingAndSharesFilesAfterImport()
+    {
+        Png("hidden/1.png");Png("hidden/2.png");Png("idle/1.png");
+        var input=Path.Combine(root,"input");
+        File.WriteAllText(Path.Combine(input,"pet.json"),"""
+            {"actions":{"hidden":{"fps":10,"frames":["hidden/1.png","hidden/1.png","hidden/2.png"]},
+                        "Idle":{"frameDirectory":"idle"}}}
+            """);
+        var imported=await Service.ImportFolderAsync(input);
+        var pet=(await Service.LoadAsync(imported.Directory)).Manifest;
+        Assert.Equal("Hidden",PetDock.Action(pet));
+        Assert.Equal(2,pet.Actions["Hidden"].Frames.Distinct().Count());
+        Assert.Equal(3,Directory.GetFiles(imported.Directory,"*.png",SearchOption.AllDirectories).Length);
+        var player=new AnimationPlayer();
+        player.Load(pet);player.Select(PetDock.Action(pet));
+        var first=player.FramePath;
+        player.Advance(TimeSpan.FromMilliseconds(110));Assert.Equal(first,player.FramePath);
+        player.Advance(TimeSpan.FromMilliseconds(100));Assert.NotEqual(first,player.FramePath);
+        player.Advance(TimeSpan.FromMilliseconds(100));Assert.Equal(first,player.FramePath);
+        pet.Actions["Hidden"].Frames.Clear();
+        Assert.Equal("Idle",PetDock.Action(pet));
+        pet.Actions["Sleep"]=new(){Frames=["sleep.png"]};
+        Assert.Equal("Sleep",PetDock.Action(pet));
+    }
+
+    [Theory]
+    [InlineData(DockEdge.Bottom,50,-1050,800)]
+    [InlineData(DockEdge.Left,100,-2000,800)]
+    [InlineData(DockEdge.Top,0,-2000,-100)]
+    [InlineData(DockEdge.Right,50,-100,350)]
+    public void DockUsesRemainingSpaceWithinMonitor(DockEdge edge,int percent,int x,int y)
+    {
+        Assert.Equal((x,y),PetDock.Position(edge,percent,-2000,-100,2000,1000,100,100));
+        Assert.Equal((-2000,-100),PetDock.Position(edge,percent,-2000,-100,50,50,100,100));
+    }
+
+    [Fact] public void DockSettingsPersistAndInvalidValuesAreClamped()
+    {
+        var store=new SettingsStore(Path.Combine(root,"profile"));
+        var s=store.Load();
+        Assert.True(s.AutoDock);
+        s.AutoDock=false;s.DockEdge=DockEdge.Right;s.DockAfterSeconds=25;s.DockPositionPercent=57;s.DockSizePercent=40;
+        store.Save(s);
+        s=store.Load();
+        Assert.Equal((false,DockEdge.Right,25,57,40),(s.AutoDock,s.DockEdge,s.DockAfterSeconds,s.DockPositionPercent,s.DockSizePercent));
+        s.DockEdge=(DockEdge)99;s.DockPositionPercent=-7;s.DockSizePercent=250;s.DockAfterSeconds=0;
+        SettingsStore.Normalize(s);
+        Assert.Equal((DockEdge.Bottom,0,90,5),(s.DockEdge,s.DockPositionPercent,s.DockSizePercent,s.DockAfterSeconds));
+    }
     string Png(string name,int width=16,int height=16)
     {
         var file=Path.Combine(root,"input",name);Directory.CreateDirectory(Path.GetDirectoryName(file)!);

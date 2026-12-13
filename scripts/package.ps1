@@ -8,6 +8,16 @@ $root=Split-Path $PSScriptRoot -Parent
 $out=Join-Path $root "artifacts/staging/$Version/$Rid"
 dotnet publish "$root/src/DesktopPet.App" -c Release -r $Rid --self-contained true -o $out
 if($LASTEXITCODE -ne 0){throw 'Publish failed'}
+foreach($pet in 'ryoma-echizen','aozaki-aoko-edge','orbit'){
+    $folder=Join-Path $out "assets/pets/$pet"
+    $manifest=Get-Content -LiteralPath "$folder/pet.json" -Raw | ConvertFrom-Json
+    foreach($action in $manifest.actions.PSObject.Properties){
+        if(!$action.Value.frames){throw "Missing frames in $pet / $($action.Name)"}
+        foreach($frame in ($action.Value.frames | Sort-Object -Unique)){
+            if(!(Test-Path -LiteralPath (Join-Path $folder $frame) -PathType Leaf)){throw "Missing $pet / $frame"}
+        }
+    }
+}
 Copy-Item "$root/LICENSE","$root/docs/DISTRIBUTION.md" $out
 $docs=New-Item -ItemType Directory -Force (Join-Path $out 'docs')
 Copy-Item "$root/README.md" $out
@@ -35,7 +45,7 @@ if($Rid.StartsWith('osx')){
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict><key>CFBundleName</key><string>DesktopPet Monitor</string><key>CFBundleIdentifier</key><string>io.desktoppet.monitor</string><key>CFBundleExecutable</key><string>DesktopPet.App</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleVersion</key><string>0.1.0</string><key>NSHighResolutionCapable</key><true/><key>LSUIElement</key><true/></dict></plist>
-'@.Replace('<string>0.1.0</string>',('<string>'+$(if($Version -eq 'dev'){'0.4.2'}else{$Version.TrimStart('v')})+'</string>')) | Set-Content "$bundle/Info.plist"
+'@.Replace('<string>0.1.0</string>',('<string>'+$(if($Version -eq 'dev'){'0.5.0'}else{$Version.TrimStart('v')})+'</string>')) | Set-Content "$bundle/Info.plist"
     chmod +x "$bundle/MacOS/DesktopPet.App"
     & "$bundle/MacOS/DesktopPet.App" --self-test
     if($LASTEXITCODE -ne 0){throw 'macOS executable smoke test failed'}
