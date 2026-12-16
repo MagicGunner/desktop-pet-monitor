@@ -223,5 +223,5 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Settings));
         Updated?.Invoke();
     }
-    public void Dispose(){Assistant.Dispose();stop.Cancel();}
+    public void Dispose(){Assistant.Dispose();stop.Cancel();Traffic.WaitForShutdown();}
 }

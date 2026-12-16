@@ -67,6 +67,10 @@ public class TrafficTests
         Assert.Equal(200,first.Bytes.Total);
         Assert.Equal(150,first.ProxyBytes);
         Assert.Equal(TrafficRoute.MatchedProxy|TrafficRoute.Unmatched,first.Route);
+        rows.Add("Chat",new(30,9),TrafficRoute.MatchedProxy);
+        var chat=rows.Snapshot().Single(r=>r.Name=="Chat");
+        Assert.Equal(TrafficRoute.Unknown|TrafficRoute.MatchedProxy,chat.Route);
+        Assert.Equal(39,chat.ProxyBytes);
     }
 
     [Fact] public void NetTopRowsKeepPidAndIgnoreHeaders()
@@ -82,6 +86,8 @@ public class TrafficTests
         if(!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
         {
             Assert.Equal(TrafficMode.Connections,WindowsTraffic.Connections(null).Mode);
+            Assert.False(Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true",
+                "The Windows CI runner must exercise real ETW metering.");
             return;
         }
 
@@ -97,7 +103,7 @@ public class TrafficTests
         var worker=Task.Run(()=>WindowsTraffic.Collect(view=>
         {
             started.TrySetResult();
-            if(view.Apps.Any(a=>a.ProxyBytes>=8192 && a.Bytes.Up>=8192 && a.Bytes.Down>=1024))
+            if(view.Apps.Any(a=>a.ProxyBytes>=8192+1024 && a.Bytes.Up>=8192 && a.Bytes.Down>=1024))
                 measured.TrySetResult();
         },stop.Token,proxy));
         try

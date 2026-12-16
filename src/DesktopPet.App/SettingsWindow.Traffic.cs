@@ -86,6 +86,8 @@ public sealed partial class SettingsWindow
                     TrafficRoute.MatchedProxy=>T("已匹配代理","Proxy matched"),
                     TrafficRoute.Unmatched=>T("未匹配代理","No match"),
                     TrafficRoute.Unknown=>T("代理未知","Unknown"),
+                    TrafficRoute.Unknown|TrafficRoute.MatchedProxy=>T("部分匹配，其余未知","Matched + unknown"),
+                    TrafficRoute.Unknown|TrafficRoute.Unmatched=>T("部分未知","Partly unknown"),
                     _=>T("混合","Mixed")
                 };
                 bool proxy=app.Route.HasFlag(TrafficRoute.MatchedProxy);

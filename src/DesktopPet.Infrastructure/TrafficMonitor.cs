@@ -11,6 +11,7 @@ namespace DesktopPet.Infrastructure;
 public sealed class TrafficMonitor
 {
     volatile TrafficView latest=new(TrafficMode.Starting,[]);
+    Task collector=Task.CompletedTask;
     int enabling;
     public TrafficView Current => latest;
 
@@ -25,7 +26,7 @@ public sealed class TrafficMonitor
     {
         if(OperatingSystem.IsMacOS()){_=Task.Run(()=>MonitorMac(token));return;}
         if(!OperatingSystem.IsWindows()){latest=new(TrafficMode.Unavailable,[]);return;}
-        _=Task.Factory.StartNew(()=>
+        collector=Task.Factory.StartNew(()=>
         {
             try{WindowsTraffic.Collect(v=>latest=v,token);}
             catch(Exception e)
@@ -35,6 +36,9 @@ public sealed class TrafficMonitor
             }
         },CancellationToken.None,TaskCreationOptions.LongRunning,TaskScheduler.Default);
     }
+
+    // Let the Windows collector close its real-time ETW session before process shutdown.
+    public void WaitForShutdown()=>collector.Wait(TimeSpan.FromSeconds(3));
 
     // Opt-in UAC only for the collector. The desktop process never receives elevated privileges.
     public Task EnableAsync(CancellationToken token)

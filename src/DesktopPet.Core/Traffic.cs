@@ -30,7 +30,7 @@ public sealed class TrafficCounters
 }
 
 [Flags]
-public enum TrafficRoute { Unknown=0, MatchedProxy=1, Unmatched=2 }
+public enum TrafficRoute { Unknown=4, MatchedProxy=1, Unmatched=2 }
 public sealed record AppTraffic(string Name,TrafficBytes Bytes,TrafficRoute Route,long ProxyBytes=0,int Connections=0);
 public enum TrafficMode { Starting, Measured, Connections, Unavailable }
 public sealed record TrafficView(TrafficMode Mode,AppTraffic[] Apps,DateTimeOffset? Since=null,
