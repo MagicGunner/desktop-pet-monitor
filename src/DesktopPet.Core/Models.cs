@@ -77,6 +77,14 @@ public sealed class AppSettings
     public int SleepAfterSeconds { get; set; } = 300;
     public bool AutoDock { get; set; } = true;
     public bool TaskbarMode { get; set; }
+    public TaskbarAnchor TaskbarAnchor { get; set; }
+    public string TaskbarScreen { get; set; } = "";
+    List<TaskbarItem>? taskbarItems;
+    public List<TaskbarItem> TaskbarItems
+    {
+        get=>taskbarItems??=TaskbarLayout.Defaults(ShowDownloadSpeed,ShowUploadSpeed,false);
+        set=>taskbarItems=value;
+    }
     public int TaskbarPositionPercent { get; set; } = 20;
     public string TaskbarAction { get; set; } = "Idle";
     public bool ShowDownloadSpeed { get; set; }

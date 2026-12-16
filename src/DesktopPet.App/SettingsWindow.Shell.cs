@@ -238,14 +238,16 @@ public sealed partial class SettingsWindow
         // Navigation pill bar
         var navPanel = new WrapPanel { Orientation = Orientation.Horizontal };
         navButtons.Clear();
-        foreach (var key in new[] { "General", "Pets", "Widgets", "Traffic", "Email", "Reminders", "Notifications", "AI", "Rules", "About" })
+        foreach (var key in new[] { "General", "Pets", "Widgets", "Taskbar", "Traffic", "Email", "Reminders", "Notifications", "AI", "Rules", "About" })
         {
+            if(key=="Taskbar"&&!OperatingSystem.IsWindows())continue;
             var item = key;
             var label = key switch
             {
                 "General" => L("通用", key),
                 "Pets" => L("角色", key),
                 "Widgets" => L("面板", key),
+                "Taskbar" => L("任务栏",key),
                 "Traffic" => L("流量",key),
                 "Email" => L("邮箱", key),
                 "Reminders" => L("提醒", key),
@@ -257,8 +259,8 @@ public sealed partial class SettingsWindow
             var button = new Button
             {
                 Content = new TextBlock { Text = label, TextWrapping = TextWrapping.NoWrap },
-                Padding = new Thickness(8,7),
-                Margin = new Thickness(0, 0, 4, 4),
+                Padding = new Thickness(5,7),
+                Margin = new Thickness(0, 0, 2, 4),
                 MinHeight = 32,
             };
             button.Classes.Add("nav-tab");
@@ -347,6 +349,7 @@ public sealed partial class SettingsWindow
         {
             "Pets" => Pets(),
             "Widgets" => Widgets(),
+            "Taskbar" => TaskbarPage(),
             "Traffic" => TrafficPage(),
             "Email" => Email(),
             "Reminders" => Reminders(),

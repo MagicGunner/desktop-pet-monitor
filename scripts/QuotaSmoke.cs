@@ -3,6 +3,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
@@ -144,7 +145,10 @@ sealed class QuotaSmoke : Application
         {
             s.TaskbarMode=true;
             s.TaskbarAction="Sleep";
-            s.ShowUploadSpeed=s.ShowDownloadSpeed=true;
+            s.ShowUploadSpeed=s.ShowDownloadSpeed=false;
+            s.TaskbarItems=TaskbarLayout.Defaults();
+            s.TaskbarAnchor=TaskbarAnchor.Center;
+            vm.AiSnapshots.Clear();
             pet.Apply();
             await Task.Delay(1100);
             var screen=pet.Screens.ScreenFromPoint(home)!;
@@ -154,13 +158,42 @@ sealed class QuotaSmoke : Application
                 throw new InvalidOperationException("Taskbar sizing, mode or animation failed");
             if(screen.Bounds.Bottom-area.Bottom>=24*screen.Scaling && box.Y<area.Bottom-1)
                 throw new InvalidOperationException("Pet is above the visible taskbar");
-            Capture(pet,"taskbar");
+            Capture(pet,"taskbar-empty");
             var before=pet.PresentedFrames;
             hover.Invoke(pet,[true]);
             await Task.Delay(1600);
             if(pet.PresentedFrames<=before)throw new InvalidOperationException("Taskbar animation did not advance");
             if(!pet.OnTaskbar||pet.Position!=box.Position)throw new InvalidOperationException("Hover displaced taskbar pet");
             hover.Invoke(pet,[false]);
+            CheckCalls(2);
+            var requested=0;
+            vm.TrafficRequested+=()=>requested++;
+            vm.Metrics["network.total"]=new(null);
+            var image=pet.GetVisualDescendants().OfType<Image>().Single();
+            var mouse=new Avalonia.Input.Pointer(100,PointerType.Mouse,true);
+            image.RaiseEvent(new PointerPressedEventArgs(image,mouse,pet,new Point(12,12),1,
+                new PointerPointProperties(RawInputModifiers.LeftMouseButton,PointerUpdateKind.LeftButtonPressed),KeyModifiers.None,1));
+            await Task.Delay(850);
+            CheckCalls(3);
+            if(requested!=1||vm.Metrics["network.total"].Value==null||app.Windows.OfType<SettingsWindow>().Any())
+                throw new InvalidOperationException("Pet click must refresh traffic in place");
+            var labels=pet.GetVisualDescendants().OfType<TextBlock>().Select(t=>t.Text??"").ToArray();
+            if(!new[]{"CPU ","RAM ","↓ ","↑ ","60%","40%","16.8%"}.All(prefix=>labels.Any(l=>l.StartsWith(prefix)))||
+               pet.GetVisualDescendants().Count(c=>c.GetType().Name=="RingDrawing")!=3)
+                throw new InvalidOperationException("Missing taskbar readings or quota groups");
+            Capture(pet,"taskbar");
+            foreach(var anchor in Enum.GetValues<TaskbarAnchor>())
+            {
+                s.TaskbarAnchor=anchor;
+                s.TaskbarPositionPercent=36;
+                pet.Apply();
+                await Task.Delay(250);
+                var extent=PixelSize.FromSize(pet.ClientSize,pet.RenderScaling);
+                var x=screen.Bounds.X+(screen.Bounds.Width-extent.Width)*TaskbarLayout.Position(anchor,36)/100d;
+                if(screen.Bounds.Bottom>area.Bottom && Math.Abs(pet.Position.X-x)>2)
+                    throw new InvalidOperationException("Taskbar alignment failed for "+anchor);
+            }
+            Console.WriteLine("Taskbar click refreshed traffic and both providers once. Three rings and all anchors verified.");
             vm.Save();
             var stored=vm.Store.Load();
             if(!stored.TaskbarMode||stored.TaskbarAction!="Sleep"||stored.X!=home.X||stored.Y!=home.Y)
@@ -174,9 +207,32 @@ sealed class QuotaSmoke : Application
         await Task.Delay(600);
         var settings=app.Windows.OfType<SettingsWindow>().Single();
         Capture(settings,"docking-settings");
+        if(OperatingSystem.IsWindows())
+        {
+            typeof(SettingsWindow).GetMethod("ShowPage",flags)!.Invoke(settings,["Taskbar"]);
+            await Task.Delay(400);
+            Capture(settings,"taskbar-settings");
+            Click(settings,"EarlierCodex");
+            if(s.TaskbarItems[3].Metric!=TaskbarMetric.Codex)throw new InvalidOperationException("Taskbar reorder failed");
+            await Task.Delay(250);
+            var controls=settings.GetVisualDescendants().ToArray();
+            controls.OfType<TextBox>().Single(c=>c.Name=="TaskbarWeeklyColor").Text="#FBA142";
+            controls.OfType<CheckBox>().Single(c=>c.Name=="ShowMemory").IsChecked=false;
+            controls.OfType<NumericUpDown>().Single(c=>c.Maximum==18).Value=15;
+            await Task.Delay(400);
+            if(s.TaskbarItems[3].WeeklyColor!="#FBA142"||s.TaskbarItems[3].FontSize!=15||
+                s.TaskbarItems.Single(i=>i.Metric==TaskbarMetric.Memory).Enabled||s.ShowDownloadSpeed||s.ShowUploadSpeed)
+                throw new InvalidOperationException("Taskbar style or visibility was not independent");
+            Capture(settings,"taskbar-style");
+            s.Language="en";
+            typeof(SettingsWindow).GetMethod("BuildShell",flags)!.Invoke(settings,null);
+            settings.Width=640;settings.Height=500;
+            await Task.Delay(400);
+            Capture(settings,"taskbar-small");
+        }
         settings.Close();
-        CheckCalls(2);
-        Console.WriteLine("Restored home and size. No additional quota queries.");
+        CheckCalls(OperatingSystem.IsWindows()?3:2);
+        Console.WriteLine("Restored home and size. No automatic quota queries.");
     }
     [DllImport("user32.dll", EntryPoint="GetWindowLongPtrW")]
     static extern nint GetStyle(nint handle,int index);

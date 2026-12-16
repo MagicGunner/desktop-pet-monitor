@@ -15,7 +15,7 @@ public sealed class SettingsStore
     public AppSettings Load()
     {
         var path=Path.Combine(Root,"settings.json");
-        if(!File.Exists(path)) {var defaults=new AppSettings();Normalize(defaults);return defaults;}
+        if(!File.Exists(path)) {var defaults=new AppSettings{TaskbarItems=TaskbarLayout.Defaults()};Normalize(defaults);return defaults;}
         try { var s=JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path),Json)??new(); Normalize(s); return s; }
         catch(Exception e) when(e is JsonException or IOException) { Log("Settings load: "+e.GetType().Name); File.Copy(path,path+".invalid",true); return new(); }
     }
@@ -37,6 +37,7 @@ public sealed class SettingsStore
         s.DockPositionPercent=Math.Clamp(s.DockPositionPercent,0,100);
         s.DockSizePercent=Math.Clamp(s.DockSizePercent,25,90);
         s.TaskbarPositionPercent=Math.Clamp(s.TaskbarPositionPercent,0,100);
+        TaskbarLayout.Normalize(s);
         if(string.IsNullOrWhiteSpace(s.TaskbarAction))s.TaskbarAction="Idle";
         if(!Enum.IsDefined(s.DockEdge))s.DockEdge=DockEdge.Bottom;
         s.PanelHideMilliseconds=Math.Clamp(s.PanelHideMilliseconds,100,5000);

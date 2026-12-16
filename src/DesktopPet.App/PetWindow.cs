@@ -43,10 +43,10 @@ public sealed partial class PetWindow : Window
         Title="DesktopPet Monitor";WindowDecorations=WindowDecorations.None;Background=Brushes.Transparent;
         TransparencyLevelHint=[WindowTransparencyLevel.Transparent];CanResize=false;ShowInTaskbar=false;Width=480;Height=280;
         sprite=new PetSprite(pet);
-        speedBadge.Child=speedLabel;
-        var surface=new DockPanel{Children={speedBadge,new Border{Child=pet,RenderTransform=edgeRotation}}};
+        meters=new TaskbarMeters(vm,RefreshFromTaskbar,OpenTraffic);
+        meterBadge.Child=new Viewbox{Child=meters,Stretch=Stretch.Uniform,StretchDirection=StretchDirection.DownOnly};
+        var surface=new DockPanel{Children={meterBadge,new Border{Child=pet,RenderTransform=edgeRotation}}};
         Content=surface;
-        speedBadge.PointerPressed+=(_,_)=>OpenTraffic();
         dashboard=new DashboardWindow(vm, OpenSettings, TogglePin,OpenTraffic);
         sprite.Changed+=()=>{if(sprite.Error is {} error)dashboard.SetStatus(error);};
         dashboard.PointerEntered+=(_,_)=>{if(!verifyingDashboard)OnDashboardPointer(true);};
@@ -81,7 +81,7 @@ public sealed partial class PetWindow : Window
             lastInteraction=DateTimeOffset.Now;
             var buttons=e.GetCurrentPoint(pet).Properties;
             if(buttons.IsRightButtonPressed){OpenSettings();return;}
-            if(OnTaskbar){OpenTraffic();return;}
+            if(OnTaskbar){if(buttons.IsLeftButtonPressed)RefreshFromTaskbar();return;}
             if(IsDocked){WakePet();return;}
             manualUntil=DateTimeOffset.UtcNow.AddSeconds(1);
             SetState(PetState.Interaction,true);

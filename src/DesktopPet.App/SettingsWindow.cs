@@ -272,7 +272,7 @@ public sealed partial class SettingsWindow : Window
         startup.Children.Add(Caption(L("关闭设置窗口不会退出桌宠。macOS 专属桌面行为待验证。", "Closing settings keeps your pet running. macOS desktop-specific behavior is pending verification.")));
 
         var network=Section(L("网速显示","Live speed"),
-            L("在悬停面板和任务栏模式下显示。测速与 IP 地址在「流量」页。","Shown on the dashboard and taskbar. Open Traffic for IP and speed tests."));
+            L("控制悬停面板网速。测速与 IP 地址在「流量」页。","Dashboard rates. Open Traffic for IP and speed tests."));
         Toggle(network,L("下载速度","Download speed"),s.ShowDownloadSpeed,v=>s.ShowDownloadSpeed=v);
         Toggle(network,L("上传速度","Upload speed"),s.ShowUploadSpeed,v=>s.ShowUploadSpeed=v);
         if(OperatingSystem.IsWindows())
@@ -280,7 +280,7 @@ public sealed partial class SettingsWindow : Window
             var taskbar=Section(L("任务栏停靠","Taskbar"),
                 L("覆盖任务栏空白处，暂停闲置贴边。任务栏不可见时停在工作区底部。","Floats over the taskbar and pauses idle docking. Falls back to the workspace bottom."));
             Toggle(taskbar,L("停靠到任务栏","Dock to taskbar"),s.TaskbarMode,v=>s.TaskbarMode=v);
-            Number(taskbar,L("沿任务栏位置 %","Taskbar position %"),s.TaskbarPositionPercent,0,100,v=>s.TaskbarPositionPercent=(int)v);
+            taskbar.Children.Add(StyledButton(L("配置位置与组件","Position and widgets"),()=>ShowPage("Taskbar")));
             taskbar.Children.Add(Caption(L("循环待机动作","Loop animation")));
             var choices=new ComboBox{HorizontalAlignment=HorizontalAlignment.Stretch};
             bool loading=false;
@@ -297,7 +297,7 @@ public sealed partial class SettingsWindow : Window
             cleanup.Add(()=>pet.TaskbarActionsChanged-=UpdateActions);
             UpdateActions();
             taskbar.Children.Add(choices);
-            taskbar.Children.Add(Caption(L("左键查看流量，右键设置。也可从托盘切回桌面。","Click for traffic, right-click for settings. Switch back from the tray.")));
+            taskbar.Children.Add(Caption(L("左键刷新流量与额度，右键设置。","Click to refresh traffic and quotas. Right-click for settings.")));
             return ColumnsWithLimit(2,Card(appearance),Card(taskbar),Card(network),Card(dock),Card(panel),Card(interaction),Card(performance),Card(startup));
         }
         return ColumnsWithLimit(2,Card(appearance),Card(network),Card(dock),Card(panel),Card(interaction),Card(performance),Card(startup));

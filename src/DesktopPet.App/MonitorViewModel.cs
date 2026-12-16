@@ -29,6 +29,15 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     readonly ISystemMetrics sampler;
     readonly IReadOnlyList<IAiUsageProvider> providers;
     readonly CancellationTokenSource stop=new();
+    readonly SemaphoreSlim sampleRequested=new(0,1);
+    public event Action? TrafficRequested;
+    public async Task RefreshTaskbar()
+    {
+        if(stop.IsCancellationRequested)return;
+        if(sampleRequested.CurrentCount==0)sampleRequested.Release();
+        TrafficRequested?.Invoke();
+        await RefreshAi();
+    }
     readonly RuleEngine rules=new();
     readonly Dictionary<string, Task> currentQueries = new();
     public event Action? Updated;
@@ -81,7 +90,7 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
                     else{rules.Reset();StateChanged?.Invoke(PetState.Idle,false);}
                     Updated?.Invoke();
                 });
-                await Task.Delay(TimeSpan.FromSeconds(Settings.SampleSeconds),stop.Token);
+                await sampleRequested.WaitAsync(TimeSpan.FromSeconds(Settings.SampleSeconds),stop.Token);
             }
         }
         catch(OperationCanceledException){} catch(Exception e){Store.Log("Sampler: "+e.GetType().Name);}

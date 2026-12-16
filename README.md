@@ -9,13 +9,15 @@ The tray keeps both services running when the pet or hover dashboard is hidden.
 
 ### 任务栏与网速 / Taskbar & live speed
 
-在 Windows 的 **通用 → 任务栏停靠** 选择位置和循环动作并保存。也可从托盘菜单切换任务栏和桌面。停靠时桌宠以置顶透明窗口覆盖任务栏，左键打开流量页，右键进入设置。按百分比移动到空白处，避免挡住按钮。若任务栏隐藏或当前屏幕没有任务栏，则显示在工作区底部。此模式暂停闲置贴边，切回桌面会恢复原位置。角色没有指定动作时优先使用 Idle。
+Windows 下打开 **设置 → 任务栏**，开启停靠，选择显示器和位置。可选靠左、居中、靠右或自定义百分比。竖向任务栏对应顶部、中间和底部。桌宠覆盖在任务栏上，请选择空白处。显示器断开时回到桌宠所在屏幕，任务栏不可见时停在工作区底部。循环动作在 **通用 → 任务栏停靠** 设置。托盘可切回桌面，恢复原位并重新启用闲置贴边。
 
-在 **通用 → 网速显示** 或 **流量** 页独立选择下载速度和上传速度，保存后显示在悬停面板与任务栏。实时速率来自网卡，单位为 B/s、KiB/s 或 MiB/s，刷新间隔跟随系统采样设置。也可在面板编辑器添加单独的网速组件。
+勾选 CPU、内存、下载、上传、Codex 和 Antigravity，用箭头排序，选中名称后调整字号、色板或 #RRGGBB 色值。点击 **保存全部** 应用。升级时保留旧版网速显示选择，点击 **恢复默认组件** 可一次开启六项。悬停面板的网速开关仍在 **通用 → 网速显示** 和 **流量**，与任务栏独立。
+
+**左键单击任务栏宠物或迷你圆环** 会立即重新采样流量并刷新启用的 AI 服务。单击网速查看应用流量，右键打开设置。启动、悬停和预览不查询 AI。圆环显示剩余额度，每个模型组单独显示。上方 120° 表示 5 小时，下方 240° 表示每周，单一窗口使用整圈。两段可分别调色。悬停查看组名和重置倒计时。无有效数据时显示灰环和横线。
 
 **流量 → 网络测速与 IP** 可查看、复制本机 IPv4 和 IPv6。点击「查询公网 IP」查看出口地址。点击「开始测速」测量到 [Cloudflare](https://github.com/cloudflare/speedtest) 的 HTTP 延迟、下载和上传速度。单次约消耗 10 MiB，可取消。测速结果使用 Mbps，可能受代理、VPN 和网络拥塞影响，仅反映到该节点的短时吞吐量。
 
-On Windows, choose a looping action and position in **General → Taskbar**. The pet floats over the taskbar without reserving space. Switch back from the tray. Enable either live rate under General or Traffic. Open Traffic to copy local addresses, look up the public IP or run a cancellable 10 MiB speed test. External requests only run on click.
+On Windows, **Settings → Taskbar** controls monitor, position, item order, size and colors separately from the dashboard. Choose the looping animation in General. Left-click the taskbar pet or a ring to refresh traffic and enabled AI providers. Click a rate to open Traffic. Each ring shows remaining quota for one group. The pet floats over the taskbar without reserving space. Switch back from the tray.
 
 ### 本次流量 / Session traffic
 
@@ -80,11 +82,11 @@ system security. On managed devices, approval from the administrator may be need
 - Drag the pet to move; right-click the pet or choose Settings from the tray/menu bar.
 - Hover over the pet to open the dashboard. Move into the dashboard to keep it open,
   or pin it. Settings → General changes the hiding delay, width and side.
-- AI usage is manual only. Click the dashboard refresh icon or Settings → AI → Refresh.
+- AI usage is manual only. Click the taskbar pet, a mini ring, the dashboard refresh icon or Settings → AI → Refresh.
   Opening the app, hovering, pinning and waiting in the background never query a quota provider.
   Each card shows its last sample time. Reset countdowns advance locally. Older polling preferences
   are ignored. Email sync, reminders and system metrics keep their own schedules.
-- Windows keeps the pet, dashboard and settings off the taskbar. Use the notification area
+- Windows hides the standard taskbar buttons for the pet, dashboard and settings. Use the notification area
   icon to reopen Settings, show or hide the pet, or exit. Check the overflow menu if needed.
 - Settings → Pets accepts character folders, ZIP packs, action folders and multiple PNG files.
   Preview immediately, edit FPS/loop/speed/scale/offset, reorder frames, replace/add/delete actions,
