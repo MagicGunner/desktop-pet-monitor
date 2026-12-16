@@ -7,6 +7,16 @@ DesktopPet Monitor runs from the system tray. Hover over the pet to see the last
 then click the circular arrow to refresh. Right-click the pet or click its tray icon to open Settings.
 The tray keeps both services running when the pet or hover dashboard is hidden.
 
+### 任务栏与网速 / Taskbar & live speed
+
+在 Windows 的 **通用 → 任务栏停靠** 选择位置和循环动作并保存。也可从托盘菜单切换任务栏和桌面。停靠时桌宠以置顶透明窗口覆盖任务栏，左键打开流量页，右键进入设置。按百分比移动到空白处，避免挡住按钮。若任务栏隐藏或当前屏幕没有任务栏，则显示在工作区底部。此模式暂停闲置贴边，切回桌面会恢复原位置。角色没有指定动作时优先使用 Idle。
+
+在 **通用 → 网速显示** 或 **流量** 页独立选择下载速度和上传速度，保存后显示在悬停面板与任务栏。实时速率来自网卡，单位为 B/s、KiB/s 或 MiB/s，刷新间隔跟随系统采样设置。也可在面板编辑器添加单独的网速组件。
+
+**流量 → 网络测速与 IP** 可查看、复制本机 IPv4 和 IPv6。点击「查询公网 IP」查看出口地址。点击「开始测速」测量到 [Cloudflare](https://github.com/cloudflare/speedtest) 的 HTTP 延迟、下载和上传速度。单次约消耗 10 MiB，可取消。测速结果使用 Mbps，可能受代理、VPN 和网络拥塞影响，仅反映到该节点的短时吞吐量。
+
+On Windows, choose a looping action and position in **General → Taskbar**. The pet floats over the taskbar without reserving space. Switch back from the tray. Enable either live rate under General or Traffic. Open Traffic to copy local addresses, look up the public IP or run a cancellable 10 MiB speed test. External requests only run on click.
+
 ### 本次流量 / Session traffic
 
 启动桌宠后，悬停面板显示本次运行的累计下载和上传。点击 **查询流量**，或从托盘进入 **流量** 页，查看总量、筛选应用和按用量排序。应用列表是查询时的快照，点击 **查询应用流量** 可刷新。退出桌宠后清零。
@@ -29,6 +39,8 @@ Open **Traffic** from the dashboard or tray. Adapter totals reset on exit. On Wi
 New installations start with Ryoma. Switch characters under **Settings → Pets → Use as default**. Existing selections are preserved. Use **Create editable copy** to customize animations independently. See [artwork notes](docs/DISTRIBUTION.md).
 
 ### 闲置贴边 / Idle docking
+
+在 **通用 → 闲置贴边** 选择任一边缘或四个角点。角点自动对齐工作区，不受沿边百分比影响。Choose any edge or corner of the current workspace. Corners ignore the edge position slider.
 
 常态桌宠的基准尺寸缩小了 25%。在 **通用 → 闲置贴边** 可调整开关、时间、边缘、沿边位置和收起后的比例。默认闲置 180 秒后，桌宠缩到常态的一半，停在当前显示器底边 85% 处。休眠和贴边分别计时，想先播放睡眠动作可将休眠时间设得更短。点击或悬停 350 毫秒回到原位。托盘菜单的「立即贴边」可直接预览，「隐藏」仍会完全隐藏。
 
