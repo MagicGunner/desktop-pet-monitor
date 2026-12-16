@@ -385,8 +385,9 @@ public sealed class QuotaGaugeView : StackPanel
         }
     }
 
-    sealed class RingDrawing : Control
+    internal sealed class RingDrawing : Control
     {
+        public string? MiniWeeklyColor { get; init; }
         const double AnimationMs = 220;
         readonly DispatcherTimer animTimer = new() { Interval = TimeSpan.FromMilliseconds(20) };
         IReadOnlyList<QuotaArc> arcs = [];
@@ -538,7 +539,10 @@ public sealed class QuotaGaugeView : StackPanel
                 var arc = arcs[i];
                 var fill = i < currentFills.Length ? currentFills[i] : arc.Fill;
                 if (fill <= 0.05) continue;
-                var pen = new Pen(WindowBrush(arc.Window, threshold, accent, palette), thickness, lineCap: PenLineCap.Flat);
+                var color=MiniWeeklyColor!=null && arc.Window.Status==QuotaStatus.Available
+                    ? UiTheme.ResolveMetricBrush(arc.Window.DurationMinutes==10080?MiniWeeklyColor:accent,false)
+                    : WindowBrush(arc.Window,threshold,accent,palette);
+                var pen = new Pen(color, thickness, lineCap: PenLineCap.Flat);
                 if (fill >= 359.95)
                     context.DrawEllipse(null, pen, center, radius, radius);
                 else

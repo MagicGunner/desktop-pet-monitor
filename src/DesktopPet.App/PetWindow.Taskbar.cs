@@ -13,10 +13,18 @@ public sealed partial class PetWindow
     public bool OnTaskbar => desktopOrigin.HasValue;
     internal event Action? TaskbarActionsChanged;
     public string[] TaskbarActions => manifest.Actions.Where(a=>a.Value.Frames.Count>0).Select(a=>a.Key).ToArray();
-    readonly TextBlock speedLabel = new() { FontSize=11, Foreground=Brushes.White,
-        VerticalAlignment=VerticalAlignment.Center, HorizontalAlignment=HorizontalAlignment.Center };
-    readonly Border speedBadge = new() { IsVisible=false, CornerRadius=new(5),
-        Background=new SolidColorBrush(Color.Parse("#E61B283D")), Margin=new(1), Padding=new(3,0) };
+    readonly TaskbarMeters meters;
+    readonly Border meterBadge = new() { IsVisible=false, CornerRadius=new(6),
+        Background=new SolidColorBrush(Color.Parse("#F2182539")), Margin=new(1) };
+    bool refreshingTaskbar;
+    async void RefreshFromTaskbar()
+    {
+        if(!OnTaskbar||closed||refreshingTaskbar)return;
+        refreshingTaskbar=true;
+        try{await vm.RefreshTaskbar();}
+        catch(Exception e){vm.Store.Log("Taskbar refresh: "+e.GetType().Name);}
+        finally{refreshingTaskbar=false;}
+    }
 
     void ToggleTaskbar()
     {
@@ -39,20 +47,20 @@ public sealed partial class PetWindow
                 vm.Settings.X=Position.X;
                 vm.Settings.Y=Position.Y;
                 Screens.Changed+=ScreenLayoutChanged;
-                vm.Updated+=UpdateTaskbarSpeed;
+                vm.Updated+=UpdateTaskbarMeters;
             }
             var action=PetDock.TaskbarAction(manifest,vm.Settings.TaskbarAction);
             player.Select(action);
             lastTick=animationClock.Elapsed;
             PlaceOnTaskbar();
-            UpdateTaskbarSpeed();
             DrawFrame();
         }
         else if(desktopOrigin is {} origin)
         {
             DetachTaskbar();
             desktopOrigin=null;
-            speedBadge.IsVisible=false;
+            meterBadge.IsVisible=false;
+            ToolTip.SetTip(pet,null);
             lastInteraction=DateTimeOffset.Now;
             movingUntil=default;
             SizePet();
@@ -65,38 +73,47 @@ public sealed partial class PetWindow
     void DetachTaskbar()
     {
         Screens.Changed-=ScreenLayoutChanged;
-        vm.Updated-=UpdateTaskbarSpeed;
+        vm.Updated-=UpdateTaskbarMeters;
     }
 
-    void UpdateTaskbarSpeed()
+    void UpdateTaskbarMeters()
     {
-        if(!OnTaskbar)return;
-        var value=vm.SpeedSummary("\n");
-        if(speedLabel.Text!=value)speedLabel.Text=value;
+        if(OnTaskbar && meters.Update())PlaceOnTaskbar(false);
     }
 
-    void PlaceOnTaskbar()
+    void PlaceOnTaskbar(bool configure=true)
     {
         if(desktopOrigin is not {} origin)return;
-        var screen=Screens.ScreenFromPoint(origin)??Screens.Primary;
+        var s=vm.Settings;
+        var chosen=s.TaskbarScreen switch
+        {
+            ""=>null,"@primary"=>Screens.Primary,
+            _=>Screens.All.FirstOrDefault(screen=>screen.DisplayName==s.TaskbarScreen)
+        };
+        var screen=chosen??Screens.ScreenFromPoint(origin)??Screens.Primary;
         if(screen is null)return;
         var scale=screen.Scaling;
         var strip=TaskbarStrip(screen.Bounds,screen.WorkingArea,scale);
         var horizontal=strip.Width>=strip.Height;
         var thickness=horizontal?strip.Height:strip.Width;
         var side=Math.Min(72,thickness/scale);
-        var showSpeed=vm.Settings.ShowDownloadSpeed||vm.Settings.ShowUploadSpeed;
-        speedBadge.IsVisible=showSpeed;
-        DockPanel.SetDock(speedBadge,horizontal?Dock.Right:Dock.Bottom);
-        speedBadge.Width=horizontal?96:double.NaN;
-        speedBadge.Height=horizontal?double.NaN:80;
-        speedLabel.FontSize=horizontal?Math.Min(11,side/3.1):10;
-        speedLabel.TextWrapping=TextWrapping.Wrap;
-        Width=side+(horizontal&&showSpeed?98:0);
-        Height=side+(!horizontal&&showSpeed?82:0);
+        if(configure)meters.Configure(!horizontal);
+        meterBadge.IsVisible=!meters.Empty;
+        ToolTip.SetTip(pet,s.Language=="en"?"Click to refresh traffic and AI quotas":"左键刷新流量和 AI 额度 · 右键设置");
+        DockPanel.SetDock(meterBadge,horizontal?Dock.Right:Dock.Bottom);
+        meterBadge.Padding=horizontal?new Thickness(7,1):new Thickness(1,6);
+        meters.Measure(Size.Infinity);
+        var extent=horizontal?meters.DesiredSize.Width:meters.DesiredSize.Height;
+        var cross=horizontal?meters.DesiredSize.Height:meters.DesiredSize.Width;
+        var fit=Math.Min(1,(side-4)/Math.Max(1,cross));
+        var length=meters.Empty?0:Math.Clamp(Math.Ceiling(extent*fit)+16,0,Math.Max(0,Math.Max(strip.Width,strip.Height)/scale-side));
+        meterBadge.Width=horizontal?Math.Max(0,length-2):double.NaN;
+        meterBadge.Height=horizontal?double.NaN:Math.Max(0,length-2);
+        Width=side+(horizontal?length:0);
+        Height=side+(!horizontal?length:0);
         var w=(int)Math.Round(Width*scale);
         var h=(int)Math.Round(Height*scale);
-        var along=vm.Settings.TaskbarPositionPercent/100d;
+        var along=TaskbarLayout.Position(s.TaskbarAnchor,s.TaskbarPositionPercent)/100d;
         Position=new PixelPoint(strip.X+(int)Math.Round(Math.Max(0,strip.Width-w)*(horizontal ? along : .5)),
             strip.Y+(int)Math.Round(Math.Max(0,strip.Height-h)*(horizontal ? .5 : along)));
         dashboard.Reposition(this);
