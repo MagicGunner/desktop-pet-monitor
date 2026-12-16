@@ -25,8 +25,11 @@ public sealed partial class SettingsWindow
             tile.Children.Add(value);
             return (Control)SubCard(tile);
         }).ToArray()));
+        var rates=Text("");
+        summary.Children.Add(rates);
         void UpdateTotals()
         {
+            rates.Text=T("实时网速","Live speed")+"    ↓ "+vm.SpeedText("network.down")+"    ↑ "+vm.SpeedText("network.up");
             for(int i=0;i<values.Length;i++)values[i].Text=vm.TrafficText(numbers[i]);
         }
         UpdateTotals();
@@ -35,7 +38,11 @@ public sealed partial class SettingsWindow
         cleanup.Add(()=>{closed=true;vm.Updated-=UpdateTotals;});
         summary.Children.Add(Caption(T("统计所有在线非回环网卡。虚拟网卡、VPN 和代理转发可能重复计数，应用合计与网卡读数会有差异。",
             "All active non-loopback adapters. VPNs, virtual adapters and proxy forwarding can count traffic twice. App totals may differ.")));
-        body.Children.Add(Card(summary));
+        summary.Children.Add(Divider());
+        summary.Children.Add(Caption(T("悬停面板与任务栏网速显示","Live speeds on dashboard and taskbar")));
+        Toggle(summary,T("显示下载速度","Show download speed"),vm.Settings.ShowDownloadSpeed,v=>vm.Settings.ShowDownloadSpeed=v);
+        Toggle(summary,T("显示上传速度","Show upload speed"),vm.Settings.ShowUploadSpeed,v=>vm.Settings.ShowUploadSpeed=v);
+        body.Children.Add(ColumnsWithLimit(2,Card(summary),NetworkTools()));
 
         var section=Section(L("应用流量","App traffic"));
         var note=Text("");

@@ -219,16 +219,24 @@ public sealed partial class SettingsWindow : Window
             L("点击或悬停片刻回到原位。设置窗口打开时暂停计时。", "Click or hover briefly to return. The timer pauses while settings are open."));
         Toggle(dock, L("自动收起桌宠", "Dock when inactive"), s.AutoDock, v => s.AutoDock = v);
         Number(dock, L("闲置时长 (秒)", "Dock after (s)"), s.DockAfterSeconds, 5, 86400, v => s.DockAfterSeconds = (int)v, increment: 15);
-        dock.Children.Add(Caption(L("屏幕边缘", "Screen edge")));
+        dock.Children.Add(Caption(L("边缘或角点", "Edge or corner")));
         var edge = new ComboBox
         {
-            ItemsSource = new[] { L("底部", "Bottom"), L("左侧", "Left"), L("右侧", "Right"), L("顶部", "Top") },
+            ItemsSource = new[] { L("底部", "Bottom"), L("左侧", "Left"), L("右侧", "Right"), L("顶部", "Top"),
+                L("左上角","Top left"),L("右上角","Top right"),L("左下角","Bottom left"),L("右下角","Bottom right") },
             SelectedIndex = (int)s.DockEdge,
             HorizontalAlignment = HorizontalAlignment.Stretch
         };
-        edge.SelectionChanged += (_, _) => { if (edge.SelectedIndex >= 0) s.DockEdge = (DockEdge)edge.SelectedIndex; };
         dock.Children.Add(edge);
         Number(dock, L("沿边位置 %", "Position along edge %"), s.DockPositionPercent, 0, 100, v => s.DockPositionPercent = (int)v, increment: 5);
+        var alongEdge=dock.Children.Last();
+        alongEdge.IsVisible=edge.SelectedIndex<4;
+        edge.SelectionChanged += (_, _) =>
+        {
+            if(edge.SelectedIndex<0)return;
+            s.DockEdge=(DockEdge)edge.SelectedIndex;
+            alongEdge.IsVisible=edge.SelectedIndex<4;
+        };
         Number(dock, L("收起后大小 %", "Docked size %"), s.DockSizePercent, 25, 90, v => s.DockSizePercent = (int)v, increment: 5);
         dock.Children.Add(Caption(L("位置从左或上开始计算。使用 Hidden 动作，缺少时依次使用 Sleep、Idle。托盘菜单可立即贴边。",
             "Position starts at the left or top. Hidden falls back to Sleep, then Idle. Try Dock now in the tray menu.")));
@@ -263,7 +271,36 @@ public sealed partial class SettingsWindow : Window
             StyledButton(L("关闭开机启动", "Disable startup"), () => Startup(false))));
         startup.Children.Add(Caption(L("关闭设置窗口不会退出桌宠。macOS 专属桌面行为待验证。", "Closing settings keeps your pet running. macOS desktop-specific behavior is pending verification.")));
 
-        return ColumnsWithLimit(2, Card(appearance), Card(dock), Card(panel), Card(interaction), Card(performance), Card(startup));
+        var network=Section(L("网速显示","Live speed"),
+            L("在悬停面板和任务栏模式下显示。测速与 IP 地址在「流量」页。","Shown on the dashboard and taskbar. Open Traffic for IP and speed tests."));
+        Toggle(network,L("下载速度","Download speed"),s.ShowDownloadSpeed,v=>s.ShowDownloadSpeed=v);
+        Toggle(network,L("上传速度","Upload speed"),s.ShowUploadSpeed,v=>s.ShowUploadSpeed=v);
+        if(OperatingSystem.IsWindows())
+        {
+            var taskbar=Section(L("任务栏停靠","Taskbar"),
+                L("覆盖任务栏空白处，暂停闲置贴边。任务栏不可见时停在工作区底部。","Floats over the taskbar and pauses idle docking. Falls back to the workspace bottom."));
+            Toggle(taskbar,L("停靠到任务栏","Dock to taskbar"),s.TaskbarMode,v=>s.TaskbarMode=v);
+            Number(taskbar,L("沿任务栏位置 %","Taskbar position %"),s.TaskbarPositionPercent,0,100,v=>s.TaskbarPositionPercent=(int)v);
+            taskbar.Children.Add(Caption(L("循环待机动作","Loop animation")));
+            var choices=new ComboBox{HorizontalAlignment=HorizontalAlignment.Stretch};
+            bool loading=false;
+            void UpdateActions()
+            {
+                loading=true;
+                var actions=pet.TaskbarActions;
+                choices.ItemsSource=actions;
+                choices.SelectedItem=actions.Contains(s.TaskbarAction)?s.TaskbarAction:actions.FirstOrDefault(x=>x=="Idle")??actions.FirstOrDefault();
+                loading=false;
+            }
+            choices.SelectionChanged+=(_,_)=>{if(!loading && choices.SelectedItem is string name)s.TaskbarAction=name;};
+            pet.TaskbarActionsChanged+=UpdateActions;
+            cleanup.Add(()=>pet.TaskbarActionsChanged-=UpdateActions);
+            UpdateActions();
+            taskbar.Children.Add(choices);
+            taskbar.Children.Add(Caption(L("左键查看流量，右键设置。也可从托盘切回桌面。","Click for traffic, right-click for settings. Switch back from the tray.")));
+            return ColumnsWithLimit(2,Card(appearance),Card(taskbar),Card(network),Card(dock),Card(panel),Card(interaction),Card(performance),Card(startup));
+        }
+        return ColumnsWithLimit(2,Card(appearance),Card(network),Card(dock),Card(panel),Card(interaction),Card(performance),Card(startup));
     }
 
     void Startup(bool enabled)

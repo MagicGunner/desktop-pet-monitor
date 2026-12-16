@@ -9,6 +9,37 @@ public sealed class AnimationTests : IDisposable
 {
     readonly string root=Path.Combine(Path.GetTempPath(),"PetAnimation-"+Guid.NewGuid());
     PetResourceService Service=>new(new SettingsStore(Path.Combine(root,"data")));
+    [Fact] public void TaskbarLoopsSelectedPoseWithoutEditingTheCharacter()
+    {
+        var manifest=new PetManifest();
+        manifest.Actions["Idle"]=new(){Frames=["idle.png"]};
+        manifest.Actions["Wave"]=new(){Loop=false,Fps=8,Frames=["one.png","two.png"]};
+        manifest.Actions["Empty"]=new();
+        Assert.Equal("Idle",PetDock.TaskbarAction(manifest,"Missing"));
+        Assert.Equal("Idle",PetDock.TaskbarAction(manifest,"Empty"));
+        var player=new AnimationPlayer();
+        player.Load(manifest);
+        player.Select(PetDock.TaskbarAction(manifest,"Wave"));
+        player.Advance(TimeSpan.FromMilliseconds(250),true);
+        Assert.Equal("one.png",player.FramePath);
+        player.Advance(TimeSpan.FromMilliseconds(250));
+        Assert.Equal("two.png",player.FramePath);
+        Assert.False(manifest.Actions["Wave"].Loop);
+    }
+
+    [Fact] public void TaskbarPreferencesSurviveRestart()
+    {
+        var store=new SettingsStore(Path.Combine(root,"data"));
+        store.Save(new AppSettings{TaskbarMode=true,TaskbarPositionPercent=39,TaskbarAction="Sleep",
+            ShowUploadSpeed=true,ShowDownloadSpeed=false,DockEdge=DockEdge.BottomRight});
+        var s=store.Load();
+        Assert.True(s.TaskbarMode&&s.ShowUploadSpeed&&!s.ShowDownloadSpeed);
+        Assert.Equal(("Sleep",39,DockEdge.BottomRight),(s.TaskbarAction,s.TaskbarPositionPercent,s.DockEdge));
+        s.TaskbarPositionPercent=110;
+        s.TaskbarAction="";
+        SettingsStore.Normalize(s);
+        Assert.Equal(("Idle",100),(s.TaskbarAction,s.TaskbarPositionPercent));
+    }
     [Fact] public async Task HiddenPoseKeepsTimingAndSharesFilesAfterImport()
     {
         Png("hidden/1.png");Png("hidden/2.png");Png("idle/1.png");
@@ -39,6 +70,10 @@ public sealed class AnimationTests : IDisposable
     [InlineData(DockEdge.Left,100,-2000,800)]
     [InlineData(DockEdge.Top,0,-2000,-100)]
     [InlineData(DockEdge.Right,50,-100,350)]
+    [InlineData(DockEdge.TopLeft,87,-2000,-100)]
+    [InlineData(DockEdge.TopRight,5,-100,-100)]
+    [InlineData(DockEdge.BottomLeft,63,-2000,800)]
+    [InlineData(DockEdge.BottomRight,8,-100,800)]
     public void DockUsesRemainingSpaceWithinMonitor(DockEdge edge,int percent,int x,int y)
     {
         Assert.Equal((x,y),PetDock.Position(edge,percent,-2000,-100,2000,1000,100,100));

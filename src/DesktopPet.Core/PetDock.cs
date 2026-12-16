@@ -1,6 +1,6 @@
 namespace DesktopPet.Core;
 
-public enum DockEdge { Bottom, Left, Right, Top }
+public enum DockEdge { Bottom, Left, Right, Top, TopLeft, TopRight, BottomLeft, BottomRight }
 
 public static class PetDock
 {
@@ -13,11 +13,22 @@ public static class PetDock
         var fraction = Math.Clamp(percent, 0, 100) / 100d;
         return (x + (edge switch
         {
-            DockEdge.Left => 0, DockEdge.Right => dx, _ => (int)Math.Round(dx * fraction)
+            DockEdge.Left or DockEdge.TopLeft or DockEdge.BottomLeft => 0,
+            DockEdge.Right or DockEdge.TopRight or DockEdge.BottomRight => dx,
+            _ => (int)Math.Round(dx * fraction)
         }), y + (edge switch
         {
-            DockEdge.Top => 0, DockEdge.Bottom => dy, _ => (int)Math.Round(dy * fraction)
+            DockEdge.Top or DockEdge.TopLeft or DockEdge.TopRight => 0,
+            DockEdge.Bottom or DockEdge.BottomLeft or DockEdge.BottomRight => dy,
+            _ => (int)Math.Round(dy * fraction)
         }));
+    }
+
+    public static string TaskbarAction(PetManifest pet,string preferred)
+    {
+        foreach(var name in new[]{preferred,"Idle",pet.DefaultState})
+            if(pet.Actions.GetValueOrDefault(name)?.Frames.Count>0)return name;
+        return Action(pet);
     }
 
     public static string Action(PetManifest pet)

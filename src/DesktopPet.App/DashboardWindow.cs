@@ -245,7 +245,12 @@ public sealed class DashboardWindow : Window, IDisposable
         MaxHeight = Math.Min(660, area.Height / scale - 16);
         surface.Measure(new Size(Width, MaxHeight));
         var size = PixelSize.FromSize(new Size(Width, Math.Min(surface.DesiredSize.Height, MaxHeight)), scale);
-        Position=Place(box,area,size,vm.Settings.PanelLeft);
+        if(pet is PetWindow {OnTaskbar:true} && (box.Y>=area.Bottom-1 || box.Bottom<=area.Y+1))
+        {
+            Position=new PixelPoint(Math.Clamp(center.X-size.Width/2,area.X,Math.Max(area.X,area.Right-size.Width)),
+                box.Y>=area.Bottom-1?Math.Max(area.Y,area.Bottom-size.Height):area.Y);
+        }
+        else Position=Place(box,area,size,vm.Settings.PanelLeft);
     }
 
     public static PixelPoint Place(PixelRect pet,PixelRect area,PixelSize panel,bool preferLeft)
@@ -275,6 +280,8 @@ public sealed class DashboardWindow : Window, IDisposable
             : (english ? $"System {lastUpdate:HH:mm:ss}" : $"系统 {lastUpdate:HH:mm:ss}");
         if (updated.Text != stamp) updated.Text = stamp;
         var caption=(english?"Traffic":"查询流量")+"   ↓ "+vm.TrafficText("network.received")+"   ↑ "+vm.TrafficText("network.sent")+"  ›";
+        var speeds=vm.SpeedSummary("    ");
+        if(speeds.Length>0)caption+="\n"+speeds;
         if(trafficText.Text!=caption)trafficText.Text=caption;
         foreach (var widget in widgets) widget.Update(now, force);
     }

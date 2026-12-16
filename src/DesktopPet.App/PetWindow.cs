@@ -43,13 +43,16 @@ public sealed partial class PetWindow : Window
         Title="DesktopPet Monitor";WindowDecorations=WindowDecorations.None;Background=Brushes.Transparent;
         TransparencyLevelHint=[WindowTransparencyLevel.Transparent];CanResize=false;ShowInTaskbar=false;Width=480;Height=280;
         sprite=new PetSprite(pet);
-        Content=new Border{Child=pet,RenderTransform=edgeRotation};
+        speedBadge.Child=speedLabel;
+        var surface=new DockPanel{Children={speedBadge,new Border{Child=pet,RenderTransform=edgeRotation}}};
+        Content=surface;
+        speedBadge.PointerPressed+=(_,_)=>OpenTraffic();
         dashboard=new DashboardWindow(vm, OpenSettings, TogglePin,OpenTraffic);
         sprite.Changed+=()=>{if(sprite.Error is {} error)dashboard.SetStatus(error);};
         dashboard.PointerEntered+=(_,_)=>{if(!verifyingDashboard)OnDashboardPointer(true);};
         dashboard.PointerExited+=(_,_)=>{if(!verifyingDashboard)OnDashboardPointer(false);};
-        pet.PointerEntered+=(_,_)=>{if(!verifyingDashboard)OnPetPointer(true);};
-        pet.PointerExited+=(_,_)=>{if(!verifyingDashboard)OnPetPointer(false);};
+        surface.PointerEntered+=(_,_)=>{if(!verifyingDashboard)OnPetPointer(true);};
+        surface.PointerExited+=(_,_)=>{if(!verifyingDashboard)OnPetPointer(false);};
         hideDashboard.Tick+=(_,_)=>{
             hideDashboard.Stop();
             if(!pointerOnPet&&!pointerOnDashboard&&HoverEnabled&&!vm.Settings.PanelPinned)
@@ -71,13 +74,14 @@ public sealed partial class PetWindow : Window
                 ShowDashboard();
             }
         };
-        ScalingChanged+=(_,_)=>{if(IsDocked)PlaceAtEdge();else dashboard.Reposition(this);};
+        ScalingChanged+=(_,_)=>{if(OnTaskbar)PlaceOnTaskbar();else if(IsDocked)PlaceAtEdge();else dashboard.Reposition(this);};
         wakeDelay.Tick+=(_,_)=>{wakeDelay.Stop();if(pointerOnPet&&IsDocked)WakePet();};
 
         pet.PointerPressed+=(_,e)=>{
             lastInteraction=DateTimeOffset.Now;
             var buttons=e.GetCurrentPoint(pet).Properties;
             if(buttons.IsRightButtonPressed){OpenSettings();return;}
+            if(OnTaskbar){OpenTraffic();return;}
             if(IsDocked){WakePet();return;}
             manualUntil=DateTimeOffset.UtcNow.AddSeconds(1);
             SetState(PetState.Interaction,true);
@@ -93,7 +97,7 @@ public sealed partial class PetWindow : Window
         var context=new ContextMenu();context.Items.Add(new MenuItem{Header="设置 / Settings",Command=new CommunityToolkit.Mvvm.Input.RelayCommand(OpenSettings)});ContextMenu=context;
         PositionChanged+=(_,_)=>{
             dashboard.Reposition(this);
-            if(verifyingDashboard||IsDocked)return;
+            if(verifyingDashboard||IsDocked||OnTaskbar)return;
             if(moveRequested)
             {
                 lastInteraction=DateTimeOffset.Now;
@@ -105,7 +109,7 @@ public sealed partial class PetWindow : Window
         savePosition.Tick+=(_,_)=>{
             savePosition.Stop();
             moveRequested=false;
-            if(IsDocked)return;
+            if(IsDocked||OnTaskbar)return;
             ClampPosition();
             vm.Settings.X=Position.X;
             vm.Settings.Y=Position.Y;
@@ -116,7 +120,7 @@ public sealed partial class PetWindow : Window
         vm.PetEditor.ActivePetChanged+=ReloadPet;
         ConnectAssistant();
         vm.Store.Log("Building tray");BuildTray();vm.Store.Log("Tray ready");Opened+=(_,_)=>{if(opened)return;vm.Store.Log("Window opened");opened=true;Apply();Position=new(vm.Settings.X,vm.Settings.Y);ClampPosition();timer.Start();vm.Start();ReloadPet();};
-        Closed+=(_,_)=>{closed=true;if(IsDocked)Screens.Changed-=ScreenLayoutChanged;wakeDelay.Stop();hideDashboard.Stop();dashboard.Dispose();timer.Stop();savePosition.Stop();sprite.Dispose();vm.Dispose();};
+        Closed+=(_,_)=>{closed=true;DetachTaskbar();wakeDelay.Stop();hideDashboard.Stop();dashboard.Dispose();timer.Stop();savePosition.Stop();sprite.Dispose();vm.Dispose();};
         vm.Store.Log("Window constructor end");
     }
     public static Button Button(string text,Action action){var b=new Button{Content=text};b.Click+=(_,_)=>action();return b;}
@@ -125,7 +129,8 @@ public sealed partial class PetWindow : Window
         var menu=new NativeMenu();
         void Item(string name,Action action){var item=new NativeMenuItem(name);item.Click+=(_,_)=>action();menu.Add(item);}
         Item("设置 / Settings",OpenSettings);Item("显示 / Show",()=>{Show();vm.Settings.ClickThrough=false;WakePet();Apply();});
-        Item("立即贴边 / Dock now",()=>{Show();DockPet();});
+        if(OperatingSystem.IsWindows())Item("任务栏 / 桌面 · Taskbar / Desktop",ToggleTaskbar);
+        Item("立即贴边 / Dock now",()=>{Show();if(OnTaskbar)ToggleTaskbar();DockPet();});
         Item("隐藏 / Hide",Hide);
         Item("通知 / Notifications",()=>{OpenSettings();settings?.ShowPage("Notifications");});
         Item("查询流量 / Traffic",OpenTraffic);
@@ -141,9 +146,9 @@ public sealed partial class PetWindow : Window
         if(settings is null)
         {
             settings=new(vm,this);
-            settings.Closed+=(_,_)=>{settings=null;lastInteraction=DateTimeOffset.Now;Topmost=vm.Settings.Topmost;dashboard.Topmost=Topmost;ShowDashboard();};
+            settings.Closed+=(_,_)=>{settings=null;lastInteraction=DateTimeOffset.Now;Topmost=OnTaskbar||vm.Settings.Topmost;dashboard.Topmost=Topmost;ShowDashboard();};
         }
-        Topmost=false;
+        Topmost=OnTaskbar;
         dashboard.Topmost=false;
         if(settings.WindowState==WindowState.Minimized)settings.WindowState=WindowState.Normal;
         settings.Show();
@@ -151,11 +156,14 @@ public sealed partial class PetWindow : Window
     }
     public void Apply()
     {
-        SettingsStore.Normalize(vm.Settings);Topmost=vm.Settings.Topmost&&settings?.IsVisible!=true;Opacity=vm.Settings.Opacity;
+        SettingsStore.Normalize(vm.Settings);
+        SyncTaskbar();
+        Topmost=OnTaskbar||vm.Settings.Topmost&&settings?.IsVisible!=true;
+        Opacity=vm.Settings.Opacity;
         Application.Current!.RequestedThemeVariant=vm.Settings.LightTheme?Avalonia.Styling.ThemeVariant.Light:Avalonia.Styling.ThemeVariant.Dark;
-        SizePet();
+        if(!OnTaskbar)SizePet();
         timer.Interval=TimeSpan.FromSeconds(1d/vm.Settings.Fps);
-        PlatformWindow.SetClickThrough(this,!IsDocked&&vm.Settings.ClickThrough&&!HoverEnabled);
+        PlatformWindow.SetClickThrough(this,!OnTaskbar&&!IsDocked&&vm.Settings.ClickThrough&&!HoverEnabled);
         dashboard.Topmost=Topmost;
         dashboard.Configure();
         if(IsDocked)
@@ -163,7 +171,7 @@ public sealed partial class PetWindow : Window
             if(!vm.Settings.AutoDock && settings?.IsVisible==true) WakePet();
             else { PlaceAtEdge(); return; }
         }
-        ClampPosition();
+        if(!OnTaskbar)ClampPosition();
         if(!vm.Settings.PanelVisible)dashboard.Hide();
         else
         {
@@ -305,6 +313,7 @@ public sealed partial class PetWindow : Window
         catch(Exception e){vm.Store.Log("Pet load failed: "+e.GetType().Name);dashboard.SetStatus("角色加载失败 / Pet load failed");return;}
         if(closed||version!=loadVersion){next.Dispose();return;}
         manifest=next.Manifest;
+        TaskbarActionsChanged?.Invoke();
         sprite.Use(next);
         player.Load(manifest);
         lastTick=animationClock.Elapsed;
@@ -313,7 +322,7 @@ public sealed partial class PetWindow : Window
     }
     public void SetState(PetState next,bool force=false)
     {
-        if(IsDocked)
+        if(IsDocked||OnTaskbar)
         {
             if(next is not (PetState.Happy or PetState.Interaction))continuousState=next;
             return;
@@ -325,15 +334,15 @@ public sealed partial class PetWindow : Window
     void Animate()
     {
         var now=animationClock.Elapsed;var delta=now-lastTick;lastTick=now;if(!IsVisible)return;
-        if(!IsDocked && vm.Settings.AutoDock && !verifyingDashboard && !moveRequested &&
+        if(!OnTaskbar && !IsDocked && vm.Settings.AutoDock && !verifyingDashboard && !moveRequested &&
            !pointerOnPet && !pointerOnDashboard && settings?.IsVisible!=true && bubble is null &&
            (DateTimeOffset.Now-lastInteraction).TotalSeconds>=vm.Settings.DockAfterSeconds)
         {
             DockPet();
             return;
         }
-        if(!IsDocked)player.SetPersistent(EffectiveAction());
-        player.Speed=vm.Settings.Speed;player.Advance(delta);DrawFrame();
+        if(!OnTaskbar&&!IsDocked)player.SetPersistent(EffectiveAction());
+        player.Speed=vm.Settings.Speed;player.Advance(delta,OnTaskbar);DrawFrame();
     }
     string EffectiveAction()=>continuousState!=PetState.Idle?continuousState.ToString():DateTimeOffset.Now<movingUntil?"Walk":(DateTimeOffset.Now-lastInteraction).TotalSeconds>=vm.Settings.SleepAfterSeconds?"Sleep":manifest.DefaultState;
     void DrawFrame()
