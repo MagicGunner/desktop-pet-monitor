@@ -203,8 +203,19 @@ sealed class QuotaSmoke : Application
         await Task.Delay(500);
         CheckCalls(1);
         hover.Invoke(pet,[false]);
-        pet.OpenSettings();
+        hover.Invoke(pet,[true]);
+        Click(panel,"QueryTraffic");
         var settings=app.Windows.OfType<SettingsWindow>().Single();
+        await Task.Delay(750);
+        Click(settings,"QueryApps");
+        await Task.Delay(750);
+        var traffic=await vm.Traffic.QueryAsync();
+        Console.WriteLine($"Traffic mode {traffic.Mode}, rows {traffic.Apps.Length}, proxy known {traffic.HasProxy}, error {traffic.Error}");
+        if(traffic.Mode is TrafficMode.Unavailable or TrafficMode.Starting || !vm.Metrics.ContainsKey("network.total"))
+            throw new InvalidOperationException("Traffic query unavailable");
+        CheckCalls(1);
+        Capture(settings,"traffic");
+        hover.Invoke(pet,[false]);
         CheckTrayOnly(settings);
         settings.Width=1120;
         settings.Height=1080;

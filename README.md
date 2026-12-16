@@ -7,6 +7,16 @@ DesktopPet Monitor runs from the system tray. Hover over the pet to see the last
 then click the circular arrow to refresh. Right-click the pet or click its tray icon to open Settings.
 The tray keeps both services running when the pet or hover dashboard is hidden.
 
+### 本次流量 / Session traffic
+
+启动桌宠后，悬停面板显示本次运行的累计下载和上传。点击 **查询流量**，或从托盘进入 **流量** 页，查看总量、筛选应用和按用量排序。应用列表是查询时的快照，点击 **查询应用流量** 可刷新。退出桌宠后清零。
+
+Windows 权限不足时，列表先显示现有 TCP 连接数。点击 **授权采集应用用量** 并通过系统提示后，独立采集进程开始按应用统计 TCP 和 UDP 字节。想从下次启动时就统计，请勾选 **启动时请求应用流量权限** 并保存。授权前的应用用量无法补算。已有采集权限时自动开始。
+
+**已匹配代理** 表示连接对端与显式代理的 IP 和端口相符。旁边的数字是匹配到的流量。**混合** 表示同一应用既有匹配也有未匹配的流量。未匹配不能证明直连，TUN、透明代理和自动配置可能无法识别。macOS 使用进程采样，短连接可能遗漏，代理显示未知。虚拟网卡和代理转发可能重复计数，请勿将合计作为计费依据。
+
+Open **Traffic** from the dashboard or tray. Adapter totals reset on exit. On Windows, **Enable app metering** starts per-process byte counts after approval. Save **Request metering access at startup** to request access on subsequent launches. Otherwise a limited session shows active TCP connections. Proxy badges match explicit IP and port pairs. Unmatched traffic may still be proxied. macOS samples processes and reports proxy use as unknown.
+
 ### 内置角色 / Built-in pets
 
 | | 越前龙马 · Ryoma | 苍崎青子 · 暮光 | Orbit |

@@ -14,7 +14,7 @@ User-imported pets and configuration remain in the OS user application-data dire
 Build products and local diagnostics are ignored by Git.
 
 Dependencies retain their upstream licenses (MailKit and MimeKit.Core MIT,
-Avalonia MIT, CommunityToolkit MIT,
+Avalonia MIT, CommunityToolkit MIT, Microsoft.Diagnostics.Tracing.TraceEvent MIT,
 Microsoft.Extensions MIT, xUnit Apache-2.0 and transitive runtime components).
 NuGet metadata and package license notices must be retained with redistribution.
 

@@ -11,6 +11,10 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     public AppSettings Settings {get;}
     public AssistantViewModel Assistant {get;}
     public PetEditorViewModel PetEditor {get;}
+    public TrafficMonitor Traffic {get;}=new();
+    public DateTimeOffset StartedAt { get; private set; }
+    public Task EnableAppTrafficAsync()=>Traffic.EnableAsync(stop.Token);
+    public string TrafficText(string id)=>Metrics.GetValueOrDefault(id)?.Value is double bytes ? TrafficBytes.Format(bytes) : "—";
     public Dictionary<string,MetricValue> Metrics {get;}=[];
     public Dictionary<string,Queue<double>> History {get;}=[];
     public Dictionary<string,AiUsageSnapshot> AiSnapshots {get;}=[];
@@ -49,7 +53,13 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
         values["reminders.next"]=new(null,ResetAt:ReminderScheduler.Earliest(data));
         return values;
     }
-    public void Start(){Assistant.Start(); _=Task.Run(SampleLoop);}
+    public void Start()
+    {
+        StartedAt=DateTimeOffset.Now;
+        Assistant.Start();
+        _=Task.Run(SampleLoop);
+        Traffic.Start(stop.Token,Settings.RequestTrafficAccess && !Environment.GetCommandLineArgs().Contains("--smoke-ui"));
+    }
     async Task SampleLoop()
     {
         try
@@ -213,5 +223,5 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(Settings));
         Updated?.Invoke();
     }
-    public void Dispose(){Assistant.Dispose();stop.Cancel();}
+    public void Dispose(){Assistant.Dispose();stop.Cancel();Traffic.WaitForShutdown();}
 }

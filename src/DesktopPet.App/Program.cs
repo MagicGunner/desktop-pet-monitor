@@ -5,6 +5,11 @@ internal static class EntryPoint
     [STAThread]
     public static void Main(string[] args)
     {
+        if(args.FirstOrDefault()=="--traffic-helper")
+        {
+            Environment.ExitCode=DesktopPet.Infrastructure.TrafficMonitor.RunHelper(args);
+            return;
+        }
         if(args.Contains("--self-test"))
         {
             var sampler=new DesktopPet.Infrastructure.SystemMetrics();sampler.SampleAsync(CancellationToken.None).GetAwaiter().GetResult();Thread.Sleep(300);
