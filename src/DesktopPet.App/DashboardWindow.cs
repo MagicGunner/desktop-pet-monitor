@@ -25,6 +25,8 @@ public sealed class DashboardWindow : Window, IDisposable
     readonly Button pin;
     readonly Button refresh;
     readonly Button settingsBtn;
+    readonly Button traffic;
+    readonly TextBlock trafficText = new(){FontSize=12,TextWrapping=TextWrapping.Wrap};
     readonly List<WidgetCard> widgets = [];
     readonly DispatcherTimer countdown = new() { Interval = TimeSpan.FromSeconds(1) };
     Window? anchor;
@@ -35,7 +37,7 @@ public sealed class DashboardWindow : Window, IDisposable
     static readonly Geometry PinIcon = Geometry.Parse("M9.8 2.2l4 4-1.2 1.2-.8-.3-2.6 2.6.5 1.8-1 1-2.5-2.5-3.5 3.5-.7-.7 3.5-3.5L3 6.8l1-1 1.8.5 2.6-2.6-.3-.8 1.7-.7z");
     static readonly Geometry SettingsIcon = Geometry.Parse("M8 5.2a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 0 0 0-5.6zM8 1.8v1.5M8 12.7v1.5M1.8 8h1.5M12.7 8h1.5M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M12.4 3.6l-1.1 1.1M4.7 11.3l-1.1 1.1");
 
-    public DashboardWindow(MonitorViewModel vm, Action openSettings, Action togglePin)
+    public DashboardWindow(MonitorViewModel vm, Action openSettings, Action togglePin,Action? openTraffic=null)
     {
         this.vm = vm;
         Title = "DesktopPet Monitor · Dashboard";
@@ -51,6 +53,9 @@ public sealed class DashboardWindow : Window, IDisposable
         refresh.Name = "RefreshQuota";
         pin = IconButton(PinIcon, togglePin);
         settingsBtn = IconButton(SettingsIcon, openSettings);
+        traffic=new Button{Name="QueryTraffic",Content=trafficText,HorizontalAlignment=HorizontalAlignment.Stretch,
+            HorizontalContentAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,7),Padding=new Thickness(6,5)};
+        traffic.Click+=(_,_)=> (openTraffic??openSettings)();
 
         var titleStack = new StackPanel
         {
@@ -106,9 +111,11 @@ public sealed class DashboardWindow : Window, IDisposable
         DockPanel.SetDock(header, Dock.Top);
         DockPanel.SetDock(headerDivider, Dock.Top);
         DockPanel.SetDock(noticeBox, Dock.Top);
+        DockPanel.SetDock(traffic,Dock.Top);
         layout.Children.Add(header);
         layout.Children.Add(headerDivider);
         layout.Children.Add(noticeBox);
+        layout.Children.Add(traffic);
         layout.Children.Add(scroll);
 
         surface = new Border
@@ -174,6 +181,8 @@ public sealed class DashboardWindow : Window, IDisposable
         updated.Foreground = palette.TextSubtle;
         noticeBox.Background = palette.AccentSoftBg;
         notice.Foreground = palette.AccentBright;
+        trafficText.Foreground=palette.AccentBright;
+        traffic.Background=palette.AccentSoftBg;
 
         ToolTip.SetTip(refresh, english ? "Refresh AI quota" : "刷新 AI 额度 / Refresh AI");
         ToolTip.SetTip(settingsBtn, english ? "Settings" : "设置 / Settings");
@@ -265,6 +274,8 @@ public sealed class DashboardWindow : Window, IDisposable
             ? (english ? "Waiting for samples" : "等待采样 / Waiting")
             : (english ? $"System {lastUpdate:HH:mm:ss}" : $"系统 {lastUpdate:HH:mm:ss}");
         if (updated.Text != stamp) updated.Text = stamp;
+        var caption=(english?"Traffic":"查询流量")+"   ↓ "+vm.TrafficText("network.received")+"   ↑ "+vm.TrafficText("network.sent")+"  ›";
+        if(trafficText.Text!=caption)trafficText.Text=caption;
         foreach (var widget in widgets) widget.Update(now, force);
     }
 
@@ -415,6 +426,11 @@ public sealed class DashboardWindow : Window, IDisposable
             {
                 text = UiTheme.FormatCountdown(metric?.ResetAt, now);
                 hasNumeric = text != "—";
+            }
+            else if (metric is { Unit:"B", Value:double bytes })
+            {
+                hasNumeric = true;
+                text = TrafficBytes.Format(bytes);
             }
             else if (metric?.Value is double number)
             {

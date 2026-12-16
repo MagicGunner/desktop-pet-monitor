@@ -21,11 +21,15 @@ public sealed partial class SettingsWindow
         "mail.unread"=>L("未读邮件","Unread emails"),
         "reminders.next"=>L("下次提醒","Next reminder"),
         "reminders.pending"=>L("待处理提醒","Pending reminders"),
+        "network.received"=>L("累计下载","Downloaded"),
+        "network.sent"=>L("累计上传","Uploaded"),
+        "network.total"=>L("总流量","Traffic"),
         _=>Assistant.Data.Accounts.FirstOrDefault(a=>"mail."+a.Id==metric)?.Address??metric
     };
     string MetricText(WidgetConfig w, DateTimeOffset now)
     {
         vm.Metrics.TryGetValue(w.Metric, out var v);
+        if(v?.Unit=="B" && v.Value is double bytes)return TrafficBytes.Format(bytes);
         if (w.Kind == WidgetKind.Countdown)
             return UiTheme.FormatCountdown(v?.ResetAt, now);
         if (v?.Value is not double n)
@@ -382,7 +386,7 @@ public sealed partial class SettingsWindow
                         w.Kind = WidgetKind.QuotaRing;
                         kind.SelectedItem = WidgetKind.QuotaRing;
                     }
-                    else if(w.Kind == WidgetKind.QuotaRing || metric.StartsWith("mail.") || metric.StartsWith("reminders."))
+                    else if(w.Kind == WidgetKind.QuotaRing || metric.StartsWith("mail.") || metric.StartsWith("reminders.") || metric.StartsWith("network."))
                     {
                         w.Kind=metric=="reminders.next"?WidgetKind.Countdown:WidgetKind.Value;
                         kind.SelectedItem=w.Kind;
@@ -458,7 +462,7 @@ public sealed partial class SettingsWindow
                 var defaultKind = QuotaWidgets.IsUsage(id)
                     ? WidgetKind.QuotaRing
                     : id=="reminders.next" ? WidgetKind.Countdown
-                    : id.StartsWith("mail.") || id=="reminders.pending" ? WidgetKind.Value
+                    : id.StartsWith("mail.") || id.StartsWith("network.") || id=="reminders.pending" ? WidgetKind.Value
                     : id == "memory" ? WidgetKind.Progress
                     : id == "clock" ? WidgetKind.Status
                     : WidgetKind.Percent;

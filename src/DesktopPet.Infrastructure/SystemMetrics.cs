@@ -9,7 +9,7 @@ public sealed class SystemMetrics : ISystemMetrics
 {
     ulong lastIdle,lastTotal;
     uint hostPort;
-    readonly Dictionary<string,(long Rx,long Tx)> network=[];
+    readonly TrafficCounters network=new();
     long lastTick;
     public async Task<IReadOnlyDictionary<string,MetricValue>> SampleAsync(CancellationToken token)
     {
@@ -45,12 +45,19 @@ public sealed class SystemMetrics : ISystemMetrics
         catch(Exception e) when(e is not OperationCanceledException) { result.TryAdd("cpu",new(null,"%","暂无数据 / Unavailable")); result.TryAdd("memory",new(null,"%","暂无数据 / Unavailable")); }
         try
         {
-            var now=Stopwatch.GetTimestamp(); var dt=lastTick==0?0:Stopwatch.GetElapsedTime(lastTick,now).TotalSeconds; long rx=0,tx=0;
+            var now=Stopwatch.GetTimestamp(); var dt=lastTick==0?0:Stopwatch.GetElapsedTime(lastTick,now).TotalSeconds;
+            Dictionary<string,TrafficBytes> current=[];
             foreach(var nic in NetworkInterface.GetAllNetworkInterfaces().Where(n=>n.OperationalStatus==OperationalStatus.Up&&n.NetworkInterfaceType!=NetworkInterfaceType.Loopback))
             {
-                try { var s=nic.GetIPStatistics(); if(network.TryGetValue(nic.Id,out var p)) {rx+=Math.Max(0,s.BytesReceived-p.Rx);tx+=Math.Max(0,s.BytesSent-p.Tx);} network[nic.Id]=(s.BytesReceived,s.BytesSent); } catch(NetworkInformationException) { }
+                try { var s=nic.GetIPStatistics(); current[nic.Id]=new(s.BytesReceived,s.BytesSent); } catch(NetworkInformationException) { }
             }
-            result["network.down"]=new(dt==0?null:rx/dt/1024,"KiB/s"); result["network.up"]=new(dt==0?null:tx/dt/1024,"KiB/s"); lastTick=now;
+            var delta=network.Update(current);
+            result["network.down"]=new(dt==0?null:delta.Down/dt/1024,"KiB/s");
+            result["network.up"]=new(dt==0?null:delta.Up/dt/1024,"KiB/s");
+            result["network.received"]=new(network.Session.Down,"B");
+            result["network.sent"]=new(network.Session.Up,"B");
+            result["network.total"]=new(network.Session.Total,"B");
+            lastTick=now;
         }
         catch(NetworkInformationException) { result["network.down"]=new(null,"","Unavailable"); result["network.up"]=new(null,"","Unavailable"); }
         result["clock"]=new(null,"",DateTime.Now.ToString("HH:mm:ss"));return result;

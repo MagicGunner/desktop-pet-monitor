@@ -238,7 +238,7 @@ public sealed partial class SettingsWindow
         // Navigation pill bar
         var navPanel = new WrapPanel { Orientation = Orientation.Horizontal };
         navButtons.Clear();
-        foreach (var key in new[] { "General", "Pets", "Widgets", "Email", "Reminders", "Notifications", "AI", "Rules", "About" })
+        foreach (var key in new[] { "General", "Pets", "Widgets", "Traffic", "Email", "Reminders", "Notifications", "AI", "Rules", "About" })
         {
             var item = key;
             var label = key switch
@@ -246,6 +246,7 @@ public sealed partial class SettingsWindow
                 "General" => L("通用", key),
                 "Pets" => L("角色", key),
                 "Widgets" => L("面板", key),
+                "Traffic" => L("流量",key),
                 "Email" => L("邮箱", key),
                 "Reminders" => L("提醒", key),
                 "Notifications" => L("通知", key),
@@ -256,6 +257,7 @@ public sealed partial class SettingsWindow
             var button = new Button
             {
                 Content = new TextBlock { Text = label, TextWrapping = TextWrapping.NoWrap },
+                Padding = new Thickness(8,7),
                 Margin = new Thickness(0, 0, 4, 4),
                 MinHeight = 32,
             };
@@ -345,6 +347,7 @@ public sealed partial class SettingsWindow
         {
             "Pets" => Pets(),
             "Widgets" => Widgets(),
+            "Traffic" => TrafficPage(),
             "Email" => Email(),
             "Reminders" => Reminders(),
             "Notifications" => Notifications(),

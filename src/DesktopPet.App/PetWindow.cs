@@ -44,7 +44,7 @@ public sealed partial class PetWindow : Window
         TransparencyLevelHint=[WindowTransparencyLevel.Transparent];CanResize=false;ShowInTaskbar=false;Width=480;Height=280;
         sprite=new PetSprite(pet);
         Content=new Border{Child=pet,RenderTransform=edgeRotation};
-        dashboard=new DashboardWindow(vm, OpenSettings, TogglePin);
+        dashboard=new DashboardWindow(vm, OpenSettings, TogglePin,OpenTraffic);
         sprite.Changed+=()=>{if(sprite.Error is {} error)dashboard.SetStatus(error);};
         dashboard.PointerEntered+=(_,_)=>{if(!verifyingDashboard)OnDashboardPointer(true);};
         dashboard.PointerExited+=(_,_)=>{if(!verifyingDashboard)OnDashboardPointer(false);};
@@ -128,11 +128,13 @@ public sealed partial class PetWindow : Window
         Item("立即贴边 / Dock now",()=>{Show();DockPet();});
         Item("隐藏 / Hide",Hide);
         Item("通知 / Notifications",()=>{OpenSettings();settings?.ShowPage("Notifications");});
+        Item("查询流量 / Traffic",OpenTraffic);
         Item("面板 / Panel",()=>{vm.Settings.PanelVisible=!vm.Settings.PanelVisible;Apply();vm.Save();});
         Item("退出 / Exit",()=>{vm.Save();(Application.Current!.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();});
         var icon=new TrayIcon{ToolTipText="DesktopPet Monitor",Menu=menu,Icon=new WindowIcon(Path.Combine(AppContext.BaseDirectory,"assets/pets/orbit/Idle/000.png"))};
         icon.Clicked+=(_,_)=>OpenSettings();TrayIcon.SetIcons(Application.Current!,[icon]);
     }
+    void OpenTraffic(){OpenSettings();settings?.ShowPage("Traffic");}
     public void OpenSettings()
     {
         WakePet();

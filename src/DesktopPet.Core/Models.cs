@@ -76,6 +76,7 @@ public sealed class AppSettings
     public int Fps { get; set; } = 30;
     public int SleepAfterSeconds { get; set; } = 300;
     public bool AutoDock { get; set; } = true;
+    public bool RequestTrafficAccess { get; set; }
     public int DockAfterSeconds { get; set; } = 180;
     public DockEdge DockEdge { get; set; } = DockEdge.Bottom;
     public int DockPositionPercent { get; set; } = 85;
