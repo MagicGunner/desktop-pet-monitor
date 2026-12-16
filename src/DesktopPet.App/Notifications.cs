@@ -109,7 +109,7 @@ public sealed partial class PetWindow
         {
             if(n.Sound)PlatformWindow.Beep();
             if(!n.ShowPet)continue;
-            if(IsVisible&&!IsDocked){player.Trigger(n.ResolveAction(manifest),true);DrawFrame();}
+            if(IsVisible&&!IsDocked&&!OnTaskbar){player.Trigger(n.ResolveAction(manifest),true);DrawFrame();}
             Display(n);
             break;
         }

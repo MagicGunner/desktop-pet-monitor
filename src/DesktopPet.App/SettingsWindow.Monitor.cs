@@ -24,6 +24,8 @@ public sealed partial class SettingsWindow
         "network.received"=>L("累计下载","Downloaded"),
         "network.sent"=>L("累计上传","Uploaded"),
         "network.total"=>L("总流量","Traffic"),
+        "network.down"=>L("下载速度","Download speed"),
+        "network.up"=>L("上传速度","Upload speed"),
         _=>Assistant.Data.Accounts.FirstOrDefault(a=>"mail."+a.Id==metric)?.Address??metric
     };
     string MetricText(WidgetConfig w, DateTimeOffset now)

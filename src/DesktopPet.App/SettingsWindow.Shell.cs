@@ -361,7 +361,7 @@ public sealed partial class SettingsWindow
     void CopyPath(StackPanel p, string path, string? label = null)
     {
         if (!string.IsNullOrEmpty(label))
-            p.Children.Add(new TextBlock { Text = label, FontSize = 12, Foreground = Palette.TextMuted });
+            p.Children.Add(new TextBlock { Text = label, FontSize = 12, Foreground = Palette.TextMuted, TextWrapping=TextWrapping.Wrap });
 
         var pathBox = new Border
         {
@@ -392,7 +392,7 @@ public sealed partial class SettingsWindow
             if (Clipboard is { } c)
             {
                 await c.SetTextAsync(path);
-                SetMessage(L("路径已复制到剪贴板", "Path copied to clipboard"), MessageTone.Success);
+                SetMessage(L("已复制到剪贴板", "Copied to clipboard"), MessageTone.Success);
             }
         }, stretch: false);
         copyBtn.MinHeight = 30;

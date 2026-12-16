@@ -36,6 +36,8 @@ public sealed class SettingsStore
         s.DockAfterSeconds=Math.Clamp(s.DockAfterSeconds,5,86400);
         s.DockPositionPercent=Math.Clamp(s.DockPositionPercent,0,100);
         s.DockSizePercent=Math.Clamp(s.DockSizePercent,25,90);
+        s.TaskbarPositionPercent=Math.Clamp(s.TaskbarPositionPercent,0,100);
+        if(string.IsNullOrWhiteSpace(s.TaskbarAction))s.TaskbarAction="Idle";
         if(!Enum.IsDefined(s.DockEdge))s.DockEdge=DockEdge.Bottom;
         s.PanelHideMilliseconds=Math.Clamp(s.PanelHideMilliseconds,100,5000);
         s.PanelWidth=Math.Clamp(s.PanelWidth,240,380);

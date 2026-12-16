@@ -57,7 +57,7 @@ public sealed class AnimationPlayer
         var actionSpeed=double.IsFinite(spec.Speed)?Math.Clamp(spec.Speed,.1,4):1;
         return fps*speed*actionSpeed;
     }
-    public void Advance(TimeSpan elapsed)
+    public void Advance(TimeSpan elapsed,bool forceLoop=false)
     {
         if(IsPaused || Current is not { Frames.Count: > 0 } spec || elapsed<=TimeSpan.Zero)return;
         frameRemainder+=Math.Min(elapsed.TotalSeconds,3600)*EffectiveFps(spec);
@@ -66,7 +66,7 @@ public sealed class AnimationPlayer
         var index=FrameIndex+steps;
         if(index<spec.Frames.Count){FrameIndex=(int)index;return;}
         if(transient is not null){transient=null;Switch(persistent,true);return;}
-        FrameIndex=spec.Loop?(int)(index%spec.Frames.Count):spec.Frames.Count-1;
+        FrameIndex=spec.Loop||forceLoop?(int)(index%spec.Frames.Count):spec.Frames.Count-1;
     }
     int Priority(string key)=>manifest.Actions.TryGetValue(key,out var a)?a.Priority:0;
     void Switch(string key,bool force=false){if(Action==key&&!force)return;Action=key;FrameIndex=0;frameRemainder=0;}

@@ -23,7 +23,7 @@ public sealed partial class PetWindow
 
     void DockPet()
     {
-        if (IsDocked || !HasLoadedPet || closed) return;
+        if (OnTaskbar || IsDocked || !HasLoadedPet || closed) return;
         savePosition.Stop();
         moveRequested = false;
         home = Position;
@@ -42,7 +42,10 @@ public sealed partial class PetWindow
         DrawFrame();
     }
 
-    void ScreenLayoutChanged(object? sender, EventArgs args) => PlaceAtEdge();
+    void ScreenLayoutChanged(object? sender, EventArgs args)
+    {
+        if(OnTaskbar)PlaceOnTaskbar();else PlaceAtEdge();
+    }
 
     void PlaceAtEdge()
     {
@@ -56,7 +59,7 @@ public sealed partial class PetWindow
             (int)Math.Ceiling(Width * screen.Scaling),(int)Math.Ceiling(Height * screen.Scaling));
         // A dedicated square sprite rests on its lower edge. Keep fallback pets upright.
         edgeRotation.Angle = player.Action == "Hidden" && Width == Height
-            ? s.DockEdge switch { DockEdge.Left => 90, DockEdge.Right => -90, DockEdge.Top => 180, _ => 0 }
+            ? s.DockEdge switch { DockEdge.Left => 90, DockEdge.Right => -90, DockEdge.Top or DockEdge.TopLeft or DockEdge.TopRight => 180, _ => 0 }
             : 0;
         Position = new PixelPoint(x,y);
     }

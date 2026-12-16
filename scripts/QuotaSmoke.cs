@@ -33,7 +33,7 @@ sealed class QuotaSmoke : Application
     [STAThread] public static int Main(string[] args)
     {
         output=Path.GetFullPath(args[0]);
-        petZip=args.ElementAtOrDefault(1);
+        petZip=args.Skip(1).FirstOrDefault(a=>a!="--network");
         Directory.CreateDirectory(output);
         return AppBuilder.Configure<QuotaSmoke>().UsePlatformDetect().StartWithClassicDesktopLifetime([]);
     }
@@ -125,7 +125,7 @@ sealed class QuotaSmoke : Application
         await Task.Delay(800);
         if(pet.IsDocked||pet.Position!=home||pet.ClientSize!=size||player.Action=="Hidden")
             throw new InvalidOperationException("Failed to wake at original position");
-        foreach(var edge in new[]{ DockEdge.Left, DockEdge.Right, DockEdge.Top })
+        foreach(var edge in Enum.GetValues<DockEdge>().Where(e=>e!=DockEdge.Bottom))
         {
             s.DockEdge=edge;
             typeof(PetWindow).GetMethod("DockPet",flags)!.Invoke(pet,null);
@@ -140,6 +140,36 @@ sealed class QuotaSmoke : Application
             if(pet.Position!=home)throw new InvalidOperationException("Drift after repeated docking");
         }
         s.DockEdge=DockEdge.Bottom;
+        if(OperatingSystem.IsWindows())
+        {
+            s.TaskbarMode=true;
+            s.TaskbarAction="Sleep";
+            s.ShowUploadSpeed=s.ShowDownloadSpeed=true;
+            pet.Apply();
+            await Task.Delay(1100);
+            var screen=pet.Screens.ScreenFromPoint(home)!;
+            var box=new PixelRect(pet.Position,PixelSize.FromSize(pet.ClientSize,pet.RenderScaling));
+            Console.WriteLine($"Taskbar {box}, desktop {screen.Bounds}, work {area}, action {player.Action}");
+            if(!pet.OnTaskbar||pet.IsDocked||player.Action!="Sleep"||pet.ShowInTaskbar||pet.ClientSize.Height>72||!screen.Bounds.Contains(box))
+                throw new InvalidOperationException("Taskbar sizing, mode or animation failed");
+            if(screen.Bounds.Bottom-area.Bottom>=24*screen.Scaling && box.Y<area.Bottom-1)
+                throw new InvalidOperationException("Pet is above the visible taskbar");
+            Capture(pet,"taskbar");
+            var before=pet.PresentedFrames;
+            hover.Invoke(pet,[true]);
+            await Task.Delay(1600);
+            if(pet.PresentedFrames<=before)throw new InvalidOperationException("Taskbar animation did not advance");
+            if(!pet.OnTaskbar||pet.Position!=box.Position)throw new InvalidOperationException("Hover displaced taskbar pet");
+            hover.Invoke(pet,[false]);
+            vm.Save();
+            var stored=vm.Store.Load();
+            if(!stored.TaskbarMode||stored.TaskbarAction!="Sleep"||stored.X!=home.X||stored.Y!=home.Y)
+                throw new InvalidOperationException("Taskbar mode overwrote the home location");
+            s.TaskbarMode=false;
+            pet.Apply();
+            await Task.Delay(650);
+            if(pet.OnTaskbar||pet.Position!=home||pet.ClientSize!=size)throw new InvalidOperationException("Taskbar restore failed");
+        }
         pet.OpenSettings();
         await Task.Delay(600);
         var settings=app.Windows.OfType<SettingsWindow>().Single();
@@ -215,6 +245,25 @@ sealed class QuotaSmoke : Application
             throw new InvalidOperationException("Traffic query unavailable");
         CheckCalls(1);
         Capture(settings,"traffic");
+        if(Environment.GetCommandLineArgs().Contains("--network"))
+        {
+            var test=settings.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="TestSpeed");
+            var lookup=settings.GetVisualDescendants().OfType<Button>().Single(b=>b.Name=="PublicIP");
+            Click(settings,"PublicIP");
+            Click(settings,"TestSpeed");
+            for(int i=0;i<270 && (!test.IsEnabled||!lookup.IsEnabled);i++)await Task.Delay(250);
+            await Task.Delay(300);
+            var labels=settings.GetVisualDescendants().OfType<TextBlock>().Select(t=>t.Text??"").ToArray();
+            if(labels.Count(l=>l.EndsWith(" Mbps"))!=2 || !labels.Any(l=>l.EndsWith(" ms")) ||
+                !labels.Any(l=>l.Contains("公网出口 IP")||l=="Public IP"))
+                throw new InvalidOperationException("Missing speed or public IP results");
+            Console.WriteLine("Both rates, latency and public IP shown. Address omitted.");
+            settings.Width=640;
+            settings.Height=500;
+            await Task.Delay(500);
+            Capture(settings,"small-traffic");
+            CheckCalls(1);
+        }
         hover.Invoke(pet,[false]);
         CheckTrayOnly(settings);
         settings.Width=1120;

@@ -15,6 +15,13 @@ public sealed class MonitorViewModel : ObservableObject, IDisposable
     public DateTimeOffset StartedAt { get; private set; }
     public Task EnableAppTrafficAsync()=>Traffic.EnableAsync(stop.Token);
     public string TrafficText(string id)=>Metrics.GetValueOrDefault(id)?.Value is double bytes ? TrafficBytes.Format(bytes) : "—";
+    public string SpeedText(string id)=>Metrics.GetValueOrDefault(id)?.Value is double kib ? TrafficBytes.Format(kib*1024)+"/s" : "—";
+    public string SpeedSummary(string separator)
+    {
+        var down=Settings.ShowDownloadSpeed?"↓ "+SpeedText("network.down"):"";
+        var up=Settings.ShowUploadSpeed?"↑ "+SpeedText("network.up"):"";
+        return down.Length>0&&up.Length>0?down+separator+up:down+up;
+    }
     public Dictionary<string,MetricValue> Metrics {get;}=[];
     public Dictionary<string,Queue<double>> History {get;}=[];
     public Dictionary<string,AiUsageSnapshot> AiSnapshots {get;}=[];

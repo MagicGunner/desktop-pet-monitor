@@ -76,6 +76,11 @@ public sealed class AppSettings
     public int Fps { get; set; } = 30;
     public int SleepAfterSeconds { get; set; } = 300;
     public bool AutoDock { get; set; } = true;
+    public bool TaskbarMode { get; set; }
+    public int TaskbarPositionPercent { get; set; } = 20;
+    public string TaskbarAction { get; set; } = "Idle";
+    public bool ShowDownloadSpeed { get; set; }
+    public bool ShowUploadSpeed { get; set; }
     public bool RequestTrafficAccess { get; set; }
     public int DockAfterSeconds { get; set; } = 180;
     public DockEdge DockEdge { get; set; } = DockEdge.Bottom;
